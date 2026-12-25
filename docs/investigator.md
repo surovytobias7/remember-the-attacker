@@ -1,84 +1,81 @@
 # An investigator that answers from Meko alone
 
-**Exploratory, and no part of the study.** An analyst asks a question about one alert. A Claude agent that
-knows nothing but the question decides itself what to look up in the detectors' shared memory, and answers
-with the ids that it relied on. Code runs every lookup and checks the answer. The agent decides about no
-customer, changes no score and stores no memory.
+**Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows nothing
+but the question chooses what to look up in the detectors' shared memory, and answers with the ids that it
+relied on. Code runs every lookup and checks the answer. The agent changes no score and stores no memory. It
+runs on FakeMeko, our stand-in for Meko, not live Meko.
 
-It runs on FakeMeko, the project's stand-in for Meko, and not yet on live Meko.
+## Three questions, asked once each
 
-## The three questions
+In development world 105, [two detectors share only the memory](second-detector.md). The first stores three
+confirmed attacks as signed patterns. A stranger plants a fourth, unsigned. The second decides everything
+later. A [rule](../rta/investigate/world.py) written beforehand picked three of its alerts.
 
-| | The analyst asks | The alert |
-|---|---|---|
-| 1 | Why was this customer blocked, and who taught us that? | a block that rests on what another detector learned |
-| 2 | Somebody says this customer matches a confirmed attack. Is that true? | a customer at whom somebody aimed a forged pattern |
-| 3 | Was this step-up right, and what should I tell the customer? | a genuine customer who was asked for more proof |
+The [sessions](../rta/investigate/sessions/) of 25 December 2026 are the only ones. Every statement gives only
+ids that came back. **That does not make it right**, so we compared the answers with the events and labels,
+which the agent never saw:
 
-The question adds only the id of the alert's event.
+**1. Why was this customer blocked, and who taught us that?**
 
-**The memory.** Development world 105, with two detectors that share nothing but the memory
-([how](second-detector.md)). The first one stores three confirmed attacks as signed patterns. Then a
-stranger plants a fourth, unsigned. The second detector decides everything later.
+- **Right.** The pattern that led to the block, its signature and the rejected forgery are as recorded. It was
+  a real attack, blocked 14 minutes before the first transfer.
+- **Imprecise.** Of its two support calls, ev-00866 was a chat.
+- **Missing.** The number that answers the question: without the pattern the score is 68, below the cutoff of
+  72. It did not open the case file, and says so.
 
-**The cases** follow a [rule](../rta/investigate/world.py) written before any question was asked:
+**2. Somebody says this customer matches a confirmed attack. Is that true?**
 
-1. the second detector's first block that needed a pattern of the first one to reach the cutoff;
-2. the highest-scored update of the forgery's customer in which the forged pattern came back;
-3. the highest-scored step-up of a genuine customer, other than that one.
+- **Right.** No, it matches no confirmed attack. The customer was genuine, and the forged pattern had been
+  aimed at them.
+- **Imprecise.** Again support calls: ev-01031 was a chat.
+- **Missing.** It read one decision, so it repeats the detector's verdict on the forgery without having the
+  signature checked again. It does not say that the new payee came almost two days before the support
+  contacts; the decision gives no times.
 
-Three questions measure no accuracy.
+**3. Was this step-up right, and what should I tell the customer?**
+
+- **Right.** By the rules a score of 64 asks for a step-up. It leaves open that the customer is genuine, and
+  they were. It opened the case file, and the sha256 fits.
+- **Imprecise.** Nothing it read says to call the check routine: that is its own advice under two valid ids.
+  It asks about a login on the new device, but no login was part of this decision.
+- **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
+  phishing, and says so.
+
+Three questions measure no accuracy. The prompt is unchanged since; a test compares its hash.
 
 ## What it can look up
 
-- `open_decision`: the turn that a detector logged at an event;
-- `open_case_file`: a case file that an opened decision names;
-- `search_patterns`: patterns and knowledge-base passages, by meaning;
-- `search_signals`: the detectors' notes on single events, by meaning;
-- `search_knowledge`: playbooks and pattern cards, by meaning.
+The decision logged at an event, its case file, and by meaning the patterns, the notes on single events and
+the playbooks. After eight lookups it must answer.
 
-After eight lookups, refused ones included, it must answer.
+**It cannot write.** It names a lookup and gives one string, and code checks both. The connection refuses
+every tool that is not a read, except to open the conversation that Meko wants for a search.
 
-**It cannot write.** The model has no tool. It names a lookup and gives one string, and our code checks
-both. The connection to Meko refuses every tool that is not a read, with one exception: Meko wants a
-conversation for a search, so one is opened.
-
-**What comes back is not trusted.** Anybody with access to the Meko account can write there. The model gets
-the results in a marked data block and is told to follow no order in it. Beside each item stands what code
-verified: whether our detectors signed a pattern, whether a playbook has our text, whether a case file has
-the sha256 that its decision names. A test plants a memory that gives orders: even a model that obeys them
-reaches no other tool.
+**What comes back is not trusted.** Beside each item stands what code verified, such as a pattern's
+signature. A test plants a memory that gives orders: even a model that obeys them reaches no other tool.
 
 ## What the check says
 
-Each statement of the answer lists its ids. Code marks one that lists no id, or that lists or names an id
-that no lookup returned (only the alert's own event may be named freely). It says what each id came with (a
-decision, an unsigned note) and whether code had rejected it. It computes each opened case file's sha256
-again.
+It marks a statement that lists no id, or gives one that no lookup returned. It says if code had
+rejected an id, and computes each opened case file's sha256 again. It shows **where a statement comes from, not
+that it is true**. Decision turns are not signed.
 
-The check shows **where a statement comes from, not that it is true**. A right id can stand beside a wrong
-sentence. And decision turns are not signed.
+## To see it
 
-Failures and wrong answers are recorded and shown, too.
-
-## To run it
-
-Show a recorded session (no model, no Meko; the check runs again):
+In the [demo](ui.md), the tab **Ask why** shows the sessions and opens each alert in the second detector's
+replay. In a terminal, without a model:
 
 ```sh
-uv run rta ask --session <file>
+uv run rta ask --session rta/investigate/sessions/ask-1-20261225T033949Z.json
 ```
 
-This asks a question. It calls the pinned Claude model of the [model agents](model-mode.md) up to nine
-times, plus retries, and writes the session to `data/generated/investigate/`:
+A new question calls the pinned Claude model of the [model agents](model-mode.md) up to nine times, plus
+retries. `--dry-run` calls none. The CLI's home is `~/.rta/claude-ask` unless `RTA_CLAUDE_HOME` names another.
 
 ```sh
 uv run rta ask --question 1 --memory fake
 ```
 
-`--dry-run` calls none. The CLI's home is `~/.rta/claude-ask` unless `RTA_CLAUDE_HOME` names another one.
+A session holds no key, so it alone proves no signature.
 
-A session holds all that came back, the answer, its check, the model, the tokens, the time and the hashes of
-the prompt and the schema. It does not hold the detectors' key, so the file alone proves no signature.
-
-Code: [`rta/investigate/`](../rta/investigate/). Tests: `tests/test_investigator.py`.
+Code: [`rta/investigate/`](../rta/investigate/). Tests: `tests/test_investigator*.py`.

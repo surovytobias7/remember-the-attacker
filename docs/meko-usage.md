@@ -2,10 +2,15 @@
 
 **Meko holds behaviour, SQL holds identifiers.** The agents' notes, the steps of confirmed attacks and
 the decisions go to Meko. Phone numbers, devices and accounts are matched by code or in PostgreSQL. Code, not the model,
-decides when Meko is read or written, and it checks every memory that comes back.
+decides when Meko is read or written, and it checks every memory that comes back. The one exception is
+[`rta ask`](investigator.md): there the model chooses which read-only lookup comes next, and code runs it and checks the
+ids.
 [Every feature in detail](meko-features.md), with the code, the tests and what we left out, is on a page of its own.
 
 ## Scorecard
+
+An exploratory [investigator](investigator.md) reads conversations, memory, knowledge and artifacts back to answer an
+analyst's question. It ran on FakeMeko only, so no row below counts it.
 
 | Part | What we do with it | Ran on live Meko? | Proof |
 |---|---|---|---|
