@@ -36,7 +36,8 @@ def register(commands: argparse._SubParsersAction) -> None:
     )  # fmt: skip
     ask.add_argument(
         "--dry-run", action="store_true",
-        help="with --question: build the memory and print the question; call no model",
+        help="with --question: build the memory and print the question; call no model. With --memory live it"
+        " is the dry run, which also makes its fixed lookups",
     )  # fmt: skip
     add_options(ask, "question", again="a failed one", new_datapacks=False)
     ask.add_argument(

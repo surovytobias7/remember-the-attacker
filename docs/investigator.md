@@ -96,7 +96,9 @@ datapacks of that run. It needs that run complete, and the owner's yes.
 
 A complete run is not run again, also not for a better answer. If the model fails, or no lookup brings
 anything, the run has failed: its session is kept, and another try needs a reason, `--again "<why>"`. The session of a
-complete run is published as it is, with our own reading.
+complete run is published as it is, with our own reading, unless the command says that it names a datapack. The command
+also refuses a run of the exchange in which the story's customer was not blocked, or in which Meko did not give that
+decision back: the question would have no ground.
 
 Tests take this path with a stub in the model's place, once over HTTP to an MCP server on the same machine with FakeMeko
 in it. How live Meko ranks the exchange's memories for the model's own searches is not known.

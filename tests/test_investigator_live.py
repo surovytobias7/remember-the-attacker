@@ -27,8 +27,9 @@ from rta.detect.showcase import ShowcaseOptions, guarded
 from rta.detect.tuning import VirtualClock
 from rta.freeze import load_record
 from rta.investigate import agent, live, session, two_banks
-from rta.investigate.lookups import LISTING, READS, TOOLS, Desk
+from rta.investigate.lookups import AGENT, LISTING, READS, TOOLS, Desk
 from rta.memory import MekoError
+from rta.memory.errors import QuotaExhausted
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.ui import investigator as I
 from rta.world.generator import dumps_json
@@ -66,7 +67,8 @@ def folder(tmp_path: Path, built: Any, **changes: Any) -> Path:
     record = {
         "run_id": "exchange-101-x", "pool": "exchange", "backend": "live", "status": "completed",
         "datapacks": {"signals": str(FAKE_DATAPACKS.signals), "patterns": str(FAKE_DATAPACKS.patterns)},
-        "public_keys": dict(built.trust), "block": {"event_id": EVENT},
+        "public_keys": dict(built.trust), "block": {"event_id": EVENT, "action": "block"},
+        "read_back": {"turn": True},
     }  # fmt: skip
     path = tmp_path / "exchange-101-x"
     path.mkdir()
@@ -178,6 +180,27 @@ def test_a_session_that_names_a_datapack_is_marked(go, built):
     assert record["incomplete"] == ["the session names a datapack: do not publish it as it is"]
 
 
+def test_what_meko_did_not_answer_is_in_the_record(go, built, frozen):
+    def refuse(args):
+        raise MekoError("x", "no", "INVALID_ARGUMENT")
+
+    with frozen.context() as patched:
+        patched.setattr(built.transport, "_memory_get_all", refuse)
+        assert go(*STEPS)["incomplete"] == ["2 of 2 lookups could not read the withdrawals"]
+
+
+def test_failed_lookups_and_a_gateway_that_stopped_are_in_the_record(go, built, frozen):
+    def used_up(args):
+        raise QuotaExhausted("context_search", "q", "free_tier_limit_reached")
+
+    with frozen.context() as patched:
+        patched.setattr(built.transport, "_context_search", used_up)
+        record = go(*STEPS)
+    stopped, *lines = record["incomplete"]
+    assert re.fullmatch(rf"{AGENT} stopped calling Meko \(.+\)", stopped)
+    assert lines == ["1 of 2 lookups failed", "1 of 2 lookups could not search for a memory that counted"]
+
+
 # ----- what it may spend, and what it refuses --------------------------------------------------------------
 
 
@@ -204,6 +227,8 @@ def test_the_dry_run_calls_no_model_and_stays_below_what_a_live_run_may_spend(fr
         ({"backend": "fake-dry-run"}, "on live Meko"),
         ({"pool": "showcase"}, "of rta exchange"),
         ({"status": "failed"}, "not complete"),
+        ({"block": {"event_id": EVENT, "action": "allow"}}, "was not blocked"),
+        ({"read_back": {"turn": False}}, "did not give the decision back"),
         ({"public_keys": {}}, "does not name"),
         ({"datapacks": {"signals": "x", "patterns": "y"}}, "does not name"),
     ],

@@ -14,7 +14,7 @@ one of each kind at least, over the same path.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,7 +33,7 @@ from rta.detect.showcase import Body, Kind, Run, ShowcaseOptions, check_live, gu
 from rta.investigate import agent, two_banks
 from rta.investigate.lookups import AGENT, MAX_LOOKUPS, Desk
 from rta.investigate.session import save
-from rta.investigate.signers import MOST_READ
+from rta.investigate.signers import MOST_READ, NO_LIST, NO_SEARCH
 from rta.investigate.world import ASKED, Memory, Question
 from rta.memory import Datapacks
 from rta.memory.factory import FAKE_DATAPACKS
@@ -87,6 +87,13 @@ def source_of(run: Path) -> Source:
         raise LiveRunRefused(
             "that run of the exchange is not complete, so there is nothing whole to ask about"
         )
+    # The question says that the customer was blocked, and the answer rests on that decision's turn.
+    if (record.get("block") or {}).get("action") != "block":
+        raise LiveRunRefused(
+            "in that run the customer of the story was not blocked, and the question says so"
+        )
+    if not (record.get("read_back") or {}).get("turn"):
+        raise LiveRunRefused("in that run Meko did not give the decision back that the question is about")
     try:
         packs = Datapacks(*(UUID(record["datapacks"][pack]) for pack in ("signals", "patterns")))
         trust = {name: str(record["public_keys"][name]) for name in (A, B)}
@@ -149,7 +156,7 @@ def body_of(source: Source, client: Any, tell: Callable[[Mapping[str, Any]], Non
             save(session, run.directory / f"{run.run_id}.json")  # also one without an answer
         await run.counted()
         run.record["lookups"] = [{k: one[k] for k in ("tool", "status", "meko_calls")} for one in lookups]
-        run.record["incomplete"] = _missing(session, source, lookups)
+        run.record["incomplete"] = _missing(session, source, lookups, run.record["degradations"])
         run.directory.mkdir(parents=True, exist_ok=True)
         run.backend.attempts.write_jsonl(run.directory / "meko-attempts.jsonl")
         if session is not None:
@@ -179,9 +186,23 @@ async def _the_most(desk: Desk, event_id: str) -> list[dict[str, Any]]:
     return desk.lookups
 
 
-def _missing(session: Mapping[str, Any] | None, source: Source, lookups: list[dict[str, Any]]) -> list[str]:
+def _missing(
+    session: Mapping[str, Any] | None, source: Source, lookups: Sequence[Mapping[str, Any]],
+    degradations: Sequence[Mapping[str, Any]],
+) -> list[str]:  # fmt: skip
+    """What Meko did not answer, and what keeps the session from being published as it is."""
+    lines = [f"{d['agent']} stopped calling Meko ({d['reason']})" for d in degradations]
     failed = sum(one["status"] == "failed" for one in lookups)
-    lines = [f"{failed} of {len(lookups)} lookups failed"] if failed else []
+    unread, unsought = (
+        sum(any(said in item["code_check"] for item in one["items"]) for one in lookups)
+        for said in (NO_LIST, NO_SEARCH)
+    )
+    for n, words in (
+        (failed, "failed"), (unread, "could not read the withdrawals"),
+        (unsought, "could not search for a memory that counted"),
+    ):  # fmt: skip
+        if n:
+            lines.append(f"{n} of {len(lookups)} lookups {words}")
     text = "" if session is None else dumps_json(session).decode()
     if any(str(pack) in text for pack in (source.datapacks.signals, source.datapacks.patterns)):
         lines.append("the session names a datapack: do not publish it as it is")

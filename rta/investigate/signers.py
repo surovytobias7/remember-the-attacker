@@ -61,6 +61,8 @@ REJECTED = {
 }
 _MEMORY = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 UNREADABLE = "its signed content cannot be read"
+NO_LIST = "the list of withdrawals could not be read"  # so nobody can say what still stands
+NO_SEARCH = "could not be searched for"
 
 
 @dataclass(frozen=True)
@@ -126,8 +128,8 @@ class Signers:
             )
         if why == UNREAD:
             check = (
-                f"NOT CHECKED to the end: the signature of {by} on {name} is valid, but the list of"
-                " withdrawals could not be read, so nobody can say whether the pattern still stands."
+                f"NOT CHECKED to the end: the signature of {by} on {name} is valid, but {NO_LIST},"
+                " so nobody can say whether the pattern still stands."
                 f" {self._derived(note)}"
             )
             return Found("pattern", check, ids)
@@ -211,9 +213,9 @@ class Signers:
         try:
             recall = await gateway.recall_pattern_candidates(f"{text}; {WORD}", RESULTS)
         except MekoError:
-            return "could not be searched for"
+            return NO_SEARCH
         if recall.degraded:  # the search was not sent
-            return "could not be searched for"
+            return NO_SEARCH
         hits = [hit for hit in recall.hits if hit.id == memory_id and hit.source == "memory"]
         return self.memories(hits)[0] if hits else "did not come back from a search for it"
 
@@ -238,7 +240,7 @@ class Signers:
             elif ref in self.exchange.withdrawn:
                 state = _withdrawn(self.exchange.withdrawn[ref])
             elif self.exchange.unread:
-                state = "the list of withdrawals could not be read, so nobody can say whether it still stands"
+                state = f"{NO_LIST}, so nobody can say whether it still stands"
             elif row["pattern_id"] in claimed:
                 state = "the turn says that it was withdrawn, but Meko holds no valid withdrawal of it"
             else:
