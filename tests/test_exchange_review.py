@@ -424,7 +424,7 @@ def test_the_command_prints_both_lists(capsys: pytest.CaptureFixture[str]) -> No
         assert set(re.findall(r"^  (C\d{4})  ", text, re.MULTILINE)) == TOUCHED[name]
     assert re.search(r"C0020  8 Nov 16:39 +blocked, 86 +without it held, 79 +lower to a hold", second)
     assert "Evaluator's view, no part of the advice: genuine are C0020, C0055." in said
-    assert "A turn is not signed" in said
+    assert "A detector's turn is not signed" in said
     assert "FakeMeko" in said
 
 

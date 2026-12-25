@@ -199,8 +199,8 @@ are left out.
 ## Two banks
 
 The tab beside it goes one step further: [two banks teach each other](exchange.md). Each has a detector, an analyst
-and a signing key of its own, and they share only Meko. You are both analysts. Four screens, each with its one button
-in the same place; three clicks and well under a minute:
+and a signing key of its own, and they share only Meko. You are both analysts. Five screens, four clicks and about a
+minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
@@ -212,13 +212,19 @@ in the same place; three clicks and well under a minute:
    [review list](exchange.md#the-review-list) of both banks: five customers in whose cases the wrong pattern counted, with
    what the detector did, what it would have done without the mistake, and what a fixed rule advises. Meko's turns
    name no customer; each bank finds them in its own case list. For two
-   customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The rule
-   releases nobody; a person does. The last column, who is genuine, is the evaluator's view. Below, in folds: five
+   customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The last column,
+   who is genuine, is the evaluator's view. Below, in folds: five
    more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector
    did with the withdrawn pattern. Both reject it from then on, also a copy that somebody plants again: they met it in
    32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
-   score 0; if the mistake stood, it would be a step-up with score 56. Press **Confirm Bank A's attack**.
-4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your
+   score 0; if the mistake stood, it would be a step-up with score 56. The rule releases nobody, so the block of
+   Bank B's C0020 still stands. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
+4. **A person has decided.** Bank B [signs the decision](exchange.md#a-person-decides) and keeps it in Meko. Four boxes
+   tell the case's whole life with its ids: who taught the detectors the wrong lesson, whom that blocked, who withdrew
+   it, and who decided what. The list moves into a fold. The bank's key signs, not the person's; no detector decides
+   differently for it, and no bank system carries it out. C0020 is chosen because the customer is genuine, which is the
+   evaluator's view. Press **Confirm Bank A's attack**.
+5. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your
    confirmation the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that
    block: who confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the
    trace. The screen also says what speaks against it: Bank A would have blocked its own attack alone.
@@ -229,7 +235,9 @@ FakeMeko, waves 1 and 2 only. Both choices are compared with a replay in which t
 processes. It is one chosen example, and a fold says how it was chosen and what speaks against it
 ([the count](exchange.md#does-it-help)).
 
-![The tab Two banks after the withdrawal: the button that goes on, and the table of the five customers whom the mistake touched, with the bank, the time, what the detector did, what it would have done without the mistake, what to do, and the evaluator's view; under it what the advice is not, and three closed folds](images/ui-review-list.png)
+![The tab Two banks after the withdrawal: the three buttons with which Bank B's analyst decides about C0020, and the table of the five customers whom the mistake touched, with the bank, the time, what the detector did, what it would have done without the mistake, what to do, and the evaluator's view; under it what the advice is not, and three closed folds](images/ui-review-list.png)
+
+![The tab Two banks after the decision: Bank B's analyst has decided to release C0020; four boxes with who taught the detectors a wrong lesson, whom that blocked, who withdrew it and who decided to release, each with its time and ids; under them what the decision is not, and four closed folds](images/ui-person-decides.png)
 
 ![The end of the tab Two banks: the attack blocked only at the harm without the confirmation and in time with it, the picture of the signed patterns of both banks with arrows for what was derived from what and the withdrawn one crossed out, and two folds: the chain from the trace, and how the example was chosen](images/ui-two-banks.png)
 

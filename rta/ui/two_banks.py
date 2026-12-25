@@ -11,18 +11,26 @@ in one process; ``rta exchange`` gives each its own, and a test compares the two
 
 **Whom the mistake touched** is the review list of ``rta exchange --review`` (``rta.detect.exchange_review``):
 each bank reads its own complete decision turns, which the replay with the withdrawal keeps on FakeMeko.
+
+**The person's decision** about one case of that list is ``rta exchange --review --decide``
+(``rta.detect.exchange_decision``): signed with the bank's key at the viewer's press, kept in a copy of the
+replay's FakeMeko and read back from there.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
+from rta.detect import exchange_decision as D
 from rta.detect import exchange_story as S
-from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, replay
+from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, Run, replay
+from rta.detect.exchange_decision_run import ADVICE as ADVISED
+from rta.detect.exchange_decision_run import KEEP as KEPT
+from rta.detect.exchange_decision_run import RELEASE, Finished, chosen, finish
 from rta.detect.exchange_review import ADVICE, KEEP, LOOK, Row
 from rta.detect.exchange_review_run import Reviewed, beside, said
 from rta.detect.exchange_review_run import of as review_of
@@ -53,6 +61,7 @@ class Told:
     silent_result: str  # what then became of the attack
     feed: Mapping[str, Mapping[str, set[str]]]  # bank -> confirmation -> its events
     reviewed: Reviewed  # both banks' lists after the withdrawal
+    done: Run = field(repr=False)  # with the withdrawal; its banks' keys sign what a person decides
 
     @property
     def pictured(self) -> dict[str, Mapping[str, Any]]:
@@ -104,7 +113,15 @@ async def _tell() -> Told:
         result,
         {name: {f["feed_id"]: set(f["event_ids"]) for f in r.stats["feed"]} for name, r in results.items()},
         await review_of(world, done.store, done.public, {name: r.decisions for name, r in results.items()}),
+        done,
     )
+
+
+@cache
+def decided(choice: str) -> Finished:
+    """What the viewer decides about the case of the story, signed, kept and read back."""
+    told = tell()
+    return asyncio.run(finish(told.done, *chosen(told.reviewed), choice))
 
 
 # ----- the picture --------------------------------------------------------------------------------
@@ -185,11 +202,47 @@ def ran(told: Told) -> str:
 
 
 def taken_back(told: Told) -> str:
-    story = told.story
+    bank, row = chosen(told.reviewed)
     return (
-        f"**{BANKS[story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject it,"
-        f" also a planted copy. Next: {BANKS[story.teacher]}'s detector has blocked a real attack"
-        " (evaluator's view). Confirm it."
+        f"**{BANKS[told.story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject"
+        f" it, also a planted copy. But the block of customer {row.customer} still stands: a withdrawal"
+        f" undoes no earlier decision. You are {BANKS[bank]}'s analyst. Decide."
+    )
+
+
+def choices(told: Told) -> dict[str, str]:
+    """What the viewer can press, by what it means."""
+    _, row = chosen(told.reviewed)
+    return {
+        RELEASE: f"Release {row.customer}",
+        ADVISED: f"As advised: {row.advice}",
+        KEPT: "Keep the block",
+    }
+
+
+def finished(told: Told, one: Finished) -> str:
+    what = {
+        D.RELEASE: f"release {one.customer}",
+        D.HOLD: f"lower the block of {one.customer} to a hold",
+        D.KEEP: f"keep the block of {one.customer}",
+    }  # fmt: skip
+    return (
+        f"**{BANKS[one.bank]}'s analyst has decided to {what[one.decided.decision]}.** The bank signed"
+        f" the decision and keeps it in Meko. Next: {BANKS[told.story.teacher]}'s detector has blocked a real"
+        " attack (evaluator's view). Confirm it."
+    )
+
+
+LIFE = "The whole life of this case"
+LISTED = "The list: whom the mistake touched, and what the rule advises"
+
+
+def life_note(one: Finished) -> str:
+    return (
+        "**A person decided, not the rule.** The bank's key signs, not the person's, and the signature was"
+        " checked when the decision was read back. No score and no later decision of a detector changes, and"
+        f" no bank system carries it out here. We chose {one.customer} because the customer is genuine. That"
+        " is the evaluator's view: a real analyst does not have it, and could also release an attacker."
     )
 
 
@@ -256,7 +309,7 @@ def review_note(told: Told) -> str:
     return (
         "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank reads its own"
         " decisions in the shared memory, and finds the customers in its own case list. The score without the"
-        " mistake is computed again from the decisions. Nobody signs a decision, so it is no proof."
+        " mistake is computed again from the decisions. No detector signs a decision, so it is no proof."
         f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
     )
 

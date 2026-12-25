@@ -85,7 +85,24 @@ comes to: 6 of the 16 cases that it touched, 4 of them of genuine customers (`--
 
 **What it cannot say.** The score is that of a replay without the mistake in 57 of 60 decisions. In the others the search
 would have found another pattern, or no case would have been open. The list says if a turn is missing, doubled or
-inconsistent. No turn is signed: a forged one can make the advice wrong.
+inconsistent. No detector's turn is signed: a forged one can make the advice wrong.
+
+## A person decides
+
+The list only advises. `uv run rta exchange --review --decide release` (or `advice`, or `keep`) lets a person finish it:
+in world 101 the analyst of Bank B decides about C0020, whom the wrong pattern had blocked. The bank keeps the decision in
+Meko (here FakeMeko) as a turn of its own, signed with the bank's key, not the person's. It says which case and decisions,
+the withdrawn pattern by its hash, the advice, what was decided, why in a fixed word, and when. It names no customer. The
+command reads it back and prints the case's whole life: who taught the detector, whom it blocked, who withdrew the
+pattern, who decided what.
+
+**What counts.** Code checks the signature and that the case is on the bank's own case list. An unsigned, changed or
+foreign one and a copy are named and do not count. If the bank decides again, the later one counts.
+
+**What it does not do.** It changes no score and no later decision of a detector, and no bank system carries it out here.
+In the replay C0020's next events, from 12 November, are allowed anyway: the decision is about the stopped one. A person
+can also release an attacker. We chose C0020 because the customer is genuine, which is the evaluator's view. With
+`--world 113` or `114` the rule itself advises to release a genuine customer, with one more proof.
 
 ## The live run
 
