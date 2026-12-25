@@ -21,7 +21,10 @@ MAX_ROWS = 100_000
 MAX_CHARS = 200  # of one value
 YEARS = range(2000, 2100)
 # What exports write for "no value". Not "na": it is the country code of Namibia.
-NOTHING = frozenset({"-", "--", ".", "?", "n/a", "#n/a", "null", "(null)", "none", "nan", "unknown"})
+NOTHING = frozenset({
+    "-", "--", "\u2013", "\u2014", ".", "?", "n/a", "#n/a", "n.a.", "<na>", "#nv", "nil", "null", "(null)",
+    "none", "nan", "unknown",
+})  # fmt: skip
 
 
 class FileProblem(ValueError):

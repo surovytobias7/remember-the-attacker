@@ -124,7 +124,7 @@ def _run(args: argparse.Namespace) -> int:
     for skipped in bank.skipped[:5]:
         print(_plain(f"skipped: {skipped}"))
     if len(bank.skipped) > 5:
-        print(f"skipped: {len(bank.skipped) - 5:,} more rows; the report counts the reasons")
+        print(f"skipped: {len(bank.skipped) - 5:,} more; the report counts the reasons")
     print(_plain(f"written {args.out / 'report.html'} and report.md; no copy of your data is kept"))
     return 0
 
