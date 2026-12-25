@@ -90,6 +90,8 @@ def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> No
     # C0055's row says which of its decisions is the reason to keep it.
     assert rows[-1]["Without the mistake"].startswith("held")
     assert rows[-1]["What to do"].endswith("(blocked, 76 on 10 Nov 12:27)")
+    derived = [r["Customer"] for r in rows if "a pattern derived from it counted, too" in r["What to do"]]
+    assert derived == ["C0069", "C0077"]
     note = T.review_note(told)
     assert "it releases nobody" in note
     assert "no proof" in note

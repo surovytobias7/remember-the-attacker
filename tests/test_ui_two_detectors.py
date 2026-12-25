@@ -267,7 +267,7 @@ def _tab(at: Any) -> Any:
 
 
 def _counts_are_in_the_fold(at: Any) -> None:
-    (fold,) = _tab(at).expander
+    (fold,) = [e for e in _tab(at).expander if e.label.startswith("How this example was chosen")]
     assert T.COUNTS in [m.value for m in fold.markdown]
     assert _words(_tab(at)).count(T.COUNTS) == 1  # and nowhere else
     assert [c.value for c in _tab(at).caption].count(T.BESIDE_A_LIST) == 1

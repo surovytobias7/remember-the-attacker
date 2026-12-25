@@ -119,7 +119,7 @@ def test_the_sidebar_shows_only_what_counts_in_the_open_tab(
     for place in PLACES:
         _go(at, place)
         assert bool(at.sidebar.selectbox) == (place not in (B.TAB, I.TAB)), place
-        assert bool(at.sidebar.toggle) == (place in (FIVE[3], *INNER[:4])), place
+        assert bool(at.sidebar.toggle) == (place in (FIVE[3], *INNER[:3])), place
         if place in (T.TAB, B.TAB, I.TAB):  # one tab, one story, one button
             assert not [b for b in at.main.button if b.key.startswith("lesson-")]
     # The world and a switch stay as they are while another tab does not show them.

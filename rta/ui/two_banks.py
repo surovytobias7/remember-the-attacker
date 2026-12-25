@@ -23,8 +23,8 @@ from typing import Any
 
 from rta.detect import exchange_story as S
 from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, replay
-from rta.detect.exchange_review import ADVICE, Row
-from rta.detect.exchange_review_run import Reviewed, note, said
+from rta.detect.exchange_review import ADVICE, LOOK, Row
+from rta.detect.exchange_review_run import Reviewed, beside, said
 from rta.detect.exchange_review_run import of as review_of
 from rta.detect.exchange_story import BANKS, called, parents, when
 from rta.detect.exchange_world import wrong_confirmation
@@ -235,14 +235,14 @@ def review_rows(told: Told) -> list[dict[str, str]]:
     for name, one in told.reviewed.banks.items():
         for row in one.rows:
             then, without = said(row.shown)
-            more = f": {note(row)}" if note(row) else ""
-            if row.other is not None:
-                more = f" ({said(row.other)[1]} on {when(row.other.ts)})"
+            more = beside(row)
+            if row.other is not None and row.advice != LOOK:
+                more.insert(0, f"{said(row.other)[1]} on {when(row.other.ts)}")
             rows.append(
                 (ADVICE.index(row.advice), row.shown.ts, {
                     "Bank": _whole(BANKS[name]), "Customer": row.customer, "When": _whole(when(row.shown.ts)),
                     "The detector did": then, "Without the mistake": without,
-                    "What to do": f"**{row.advice}**{more}",
+                    "What to do": f"**{row.advice}**" + (f" ({'; '.join(more)})" if more else ""),
                     "Evaluator's view": "genuine" if row.customer in told.reviewed.genuine else "attacked",
                 })
             )  # fmt: skip
