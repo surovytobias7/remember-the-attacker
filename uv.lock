@@ -799,6 +799,7 @@ name = "rta"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "mcp" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
@@ -821,6 +822,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
     { name = "mcp", specifier = ">=2.3" },
     { name = "plotly", marker = "extra == 'ui'", specifier = ">=7.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
