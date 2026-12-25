@@ -17,8 +17,8 @@ jobs:
   test:
     name: Lint and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Before the suite ran in parallel, the Windows job took up to 23 minutes (docs/testing.md).
-    timeout-minutes: 30
+    # Passing Windows jobs took 12 to 25 minutes on 25 Dec 2026, and a slow runner was cut off at 30 (docs/testing.md).
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
