@@ -33,7 +33,7 @@ from itertools import groupby
 from typing import Any
 
 from rta.detect import second as S
-from rta.detect.behaviour import Step, describe, match, verified
+from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS, Step, describe, match, verified
 from rta.detect.features import PHRASES, behaviour
 from rta.detect.memory import SharedMemory
 from rta.detect.pipeline import RunResult
@@ -92,8 +92,9 @@ COUNTS = (
     "type, and more genuine customers were flagged: 42, 40 and 38."
 )
 BESIDE_A_LIST = (  # on the screen, in place of the counts, which are in the fold
-    "A plain shared list catches as many attacks as Meko does. What Meko adds is why each decision was made, "
-    "kept beside the patterns."
+    "**What Meko is for:** it keeps each pattern, the decisions it led to and its withdrawal. From "
+    "these a bank can list the cases that a mistake touched: see the tab Two banks. For catching attacks "
+    "alone, a plain shared list does as well."
 )
 LIMITS = (
     "**It need not be Meko.** A plain list that both detectors can read caught 72, in the same count. What "
@@ -305,6 +306,14 @@ def _searched(trace: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [m for m in trace["memories_used"] if m["pack"] == "patterns"]
 
 
+# Why B cannot use a genuine pattern (``rta.detect.behaviour.verified``). The list of confirmed attacks counts
+# every event as a step; a pattern has only the events that raised a signal.
+TOO_LITTLE = (
+    f"genuine, but it has fewer than {MIN_STEPS} risky steps or fewer than {MIN_CHANNELS} channels, so no "
+    "case can match it"
+)
+
+
 def returned(trace: Mapping[str, Any], planted: str | None = None) -> tuple[Returned, ...]:
     """What the update's search for patterns brought back, in Meko's order."""
     found = []
@@ -318,7 +327,7 @@ def returned(trace: Mapping[str, Any], planted: str | None = None) -> tuple[Retu
         elif why == BAD_SIGNATURE:
             verdict = "the signature does not fit what it says"
         elif why == TOO_FEW_STEPS:
-            verdict = "too short to match any case"
+            verdict = TOO_LITTLE
         else:
             verdict = f"rejected: {why}" if why else "the case does not follow it"
         signature = "signed by A" if by else "no signature" if why == UNSIGNED else "signature not valid"

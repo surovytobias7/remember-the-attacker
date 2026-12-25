@@ -225,3 +225,27 @@ def test_the_chart_names_the_scores_where_memory_decided(runs: Path, monkeypatch
     top = "".join(m.value for m in _tab(at, "One attack, step by step").markdown[:3])
     assert top.count("Never flagged") == 2
     assert "Blocked" not in top
+
+
+def test_the_folds_title_names_what_is_in_it(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The story stays the chosen example's when the viewer picks another attack, and the title says so."""
+    title = (
+        "More: how memory recognised the chosen example, every event of this attack, and the decision trace"
+    )
+
+    def fold(at, label: str) -> list[str]:
+        (rest,) = [e for e in _tab(at, "One attack, step by step").expander if e.label == label]
+        return [s.value for s in rest.subheader]
+
+    at = _app(runs, monkeypatch, 105)
+    chosen, trace = "How memory recognised W2-05", "Why? The decision trace"
+    assert fold(at, title) == [chosen, "Every event of W2-05", trace]
+    (picker,) = [s for s in at.selectbox if s.label.startswith("Attack in the chart")]
+    (other,) = [n for n, name in enumerate(picker.options) if "W1-01" in name]
+    picker.select_index(other).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert fold(at, title) == [chosen, "Every event of W1-01", trace]
+
+    monkeypatch.setattr(D, "pick_showcase", lambda demo: None)  # a world where memory was never earlier
+    at = _app(runs, monkeypatch, 105)
+    assert fold(at, "More: every event of this attack, and the decision trace")[1:] == [trace]

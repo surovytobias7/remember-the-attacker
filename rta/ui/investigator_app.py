@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote
 
-from rta.investigate.recorded import READING, recorded
+from rta.investigate.recorded import READING, SINCE, recorded
 from rta.investigate.session import NotASession
 from rta.investigate.world import build
 from rta.ui import data as D
@@ -78,7 +78,7 @@ def _tab(demo: D.Demo, why: Why) -> None:
         st.markdown("".join(map(I.claim_html, I.claims(session))), unsafe_allow_html=True)
         if session["answer"] is not None and session["answer"]["not_found"]:
             st.markdown(f"*Not found out:* {I.plain_markdown(session['answer']['not_found'])}")
-        _beside(session)
+        _beside(session, SINCE.get(number, ""))
     with st.expander("Everything that came back, and what code found about it"):
         st.markdown("".join(map(I.finding_html, I.long_findings(session))), unsafe_allow_html=True)
         if rows := I.returned(session):
@@ -86,9 +86,9 @@ def _tab(demo: D.Demo, why: Why) -> None:
     _alert(session, demo, why)
 
 
-def _beside(session: Any) -> None:
+def _beside(session: Any, since: str) -> None:
     """For a question about cases: the answer's list beside the one that code made afterwards."""
-    found = I.beside(session)
+    found = I.beside(session, since)
     if found is None:
         return
     st.markdown("**Its cases beside code's own list**, made after the answer. The investigator never saw it.")

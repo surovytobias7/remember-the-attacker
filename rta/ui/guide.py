@@ -68,7 +68,7 @@ def intro(demo: D.Demo) -> list[str]:
         f"**Two runs of one detector**: {D.ARM_NAMES[D.OFF].lower()} ({D.ARM_SHAPES[D.OFF]}, arm A's setting "
         f"in the study) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}, arm C's), both at the cutoff "
         f"{demo.cutoff} fitted on the tuning worlds. Every event gets a risk score and an action: ○ allow, "
-        "◆ step-up, ■ hold or ✕ block. An event with new signals in an open case calls the four agents "
+        "◆ step-up, ■ hold or × block. An event with new signals in an open case calls the four agents "
         "(login, device, transaction, support), and the decider scores the case; other events in a case keep "
         "its score, and events outside a case get a low score with no agent call. Rules agents on FakeMeko: "
         "no API key, no Meko quota.",

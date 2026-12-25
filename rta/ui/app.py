@@ -51,10 +51,16 @@ TABS = (T.TAB, B.TAB, ASK_TAB, JOURNEY, MORE)
 COMPARISON, QUEUE, LEARNED, MEKO = MORE_TABS = (
     "Memory on vs off", "Analyst queue", "What memory learned", "Meko context",
 )  # fmt: skip
+# What the one-attack tab has under its chart, in one closed fold.
+# The story is always the chosen example's, whichever attack the chart shows.
+REST = "More: how memory recognised the chosen example, every event of this attack, and the decision trace"
+REST_NO_EXAMPLE = "More: every event of this attack, and the decision trace"
+REST_WHAT_IF = "More: the wave-2 attacks before and after, and the decision trace"
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
-ICONS = {"allow": "○", "step_up": "◆", "hold": "■", "block": "✕"}
+# Characters that the page's own font has, so that no machine shows an empty box for them.
+ICONS = {"allow": "○", "step_up": "◆", "hold": "■", "block": "×"}
 # Streamlit's own font first, so a chart's words look like the page's on every machine.
 FONT = '"Source Sans", system-ui, -apple-system, "Segoe UI", sans-serif'
 
@@ -511,7 +517,7 @@ def attack_chart(sides: Sequence[tuple[str, str, str, str]], why: str, figure: g
     st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="attack-chart")
     st.caption(
         "Each point is one event of the attack with its risk score: ○ allow, ◆ step-up (ask for one more "
-        "proof; nothing here counts whether that stops the attacker), ■ hold, ✕ block. Evaluator's view: "
+        "proof; nothing here counts whether that stops the attacker), ■ hold, × block. Evaluator's view: "
         "which events are the attack, and when its harm falls, come from the labels, read after the run. "
         "The detector saw these events unlabelled, among every other customer's."
     )
@@ -545,6 +551,14 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
             V.reason(demo, campaign),
             timeline_figure(rows, campaign, demo.cutoff, show, label_at=label_at),
         )
+    with st.expander(REST if show is not None else REST_NO_EXAMPLE):
+        journey_rest(demo, show, campaign, rows)
+
+
+def journey_rest(
+    demo: D.Demo, show: D.Showcase | None, campaign: D.Campaign, rows: list[D.TimelineRow]
+) -> None:
+    """All that the tab says beside the attack's results, its chart and the one sentence on why."""
     show_figures(figures_of(demo))
     if show is not None:
         with st.expander(G.choice_title(demo), expanded=False):
@@ -708,6 +722,18 @@ def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
     for item in wi.withheld:
         with st.expander(L.evidence_title(item)):
             st.table(L.evidence(wi.base.world, item), hide_header=False)
+    with st.expander(REST_WHAT_IF):
+        whatif_rest(wi, campaign, rows, event_id, sides)
+
+
+def whatif_rest(
+    wi: W.WhatIf,
+    campaign: D.Campaign,
+    rows: list[D.TimelineRow],
+    event_id: str,
+    sides: Sequence[tuple[str, str, D.Demo]],
+) -> None:
+    """All that the tab says beside the attack's results and its chart while a confirmation is withheld."""
     show_figures(whatif_figures(wi))
     intro_fold(wi.demo)
     st.subheader("What if the analyst had not confirmed it?")
@@ -1050,7 +1076,7 @@ def main() -> None:
     with st.sidebar:
         withheld = confirmations(demo, show, shown=place in SWITCHED)
         st.header("How to read the page")
-        st.markdown("○ allow · ◆ step-up: one more proof  \n■ hold · ✕ block: these two are flags")
+        st.markdown("○ allow · ◆ step-up: one more proof  \n■ hold · × block: these two are flags")
         st.caption(
             "The detector saw events, the analyst's confirmations and its own memory. The evaluator's view "
             "(campaigns, outcomes, verdicts) comes from the labels, read only after the run, and is always "

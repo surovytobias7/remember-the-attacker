@@ -17,6 +17,7 @@ from rta.detect import second as S
 from rta.detect.behaviour import JOINS, Step
 from rta.detect.features import WEIGHTS, epoch
 from rta.ui import data as D
+from rta.ui import lesson as L
 from rta.ui import two_detectors as T
 from rta.ui.runs import prepare
 from tests.test_ui import _rendered
@@ -122,6 +123,19 @@ def test_what_the_example_shows(meetings: dict[int, T.Meeting]) -> None:
     assert not re.search(r"\bC\d{4}\b|\bfp-|\bpayee-|\+\d", example.signed)
 
 
+def test_a_genuine_pattern_that_no_case_can_match_says_why(meetings: dict[int, T.Meeting]) -> None:
+    """confirmed-1 is introduced with 7 steps, its events. Four of them raised a signal, in two channels."""
+    meeting = meetings[105]
+    assert meeting.example is not None
+    (one,) = [r for r in meeting.example.returned if r.name == "confirmed-1"]
+    assert (one.verdict, one.trace) == (T.TOO_LITTLE, "too_few_steps")
+    steps = json.loads(meeting.b.store.memories[T.PACK][one.memory_id].metadata["signed"])["steps"]
+    assert (len(steps), len({channel for channel, *_ in steps})) == (4, 2)
+    assert "fewer than 4 risky steps or fewer than 3 channels" in T.TOO_LITTLE
+    (item,) = [f for f in meeting.demo.world.feed if f.feed_id == "confirmed-1"]
+    assert "(7 steps, " in L.earlier_attack(meeting.demo.world, item)
+
+
 def test_every_signal_of_a_step_has_short_words() -> None:
     assert T.SHORT.keys() == WEIGHTS.keys() - JOINS
 
@@ -216,7 +230,7 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     assert f"Counted the same way on {total['worlds']} development worlds" in T.COUNTS
     # The sentence on the screen, in place of the counts, says no more than they do.
     assert caught["plain_list"] >= caught["rebuild"]
-    assert "A plain shared list catches as many attacks as Meko does" in T.BESIDE_A_LIST
+    assert "For catching attacks alone, a plain shared list does as well." in T.BESIDE_A_LIST
     limits = " ".join(T.LIMITS)
     gained = total["rebuild_against_no_rebuild"]
     only = gained["caught_only_with_it"]
@@ -314,6 +328,7 @@ def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert "a control replay" in text
     rows = _tab(at).table[0].value
     assert list(rows["In the trace"]) == ["`unsigned`", "", "`too_few_steps`"]
+    assert rows["What B did"][2] == f"✗ rejected: {T.TOO_LITTLE}"
     assert next(iter(rows["What B did"])).startswith("✗ rejected")
 
     at.segmented_control(key="second-forgery").set_value(T.CHANGED).run()

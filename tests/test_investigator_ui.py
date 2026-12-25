@@ -60,7 +60,7 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
 
         if number == 5:  # it is about cases, so there is no alert to open
             assert not _tab(at).toggle
-            assert I.beside(session).result in shown
+            assert "THE SAME as code's list at that time. Today's list keeps the block of case-0005" in shown
             continue
         if number == 4:
             continue  # its switch opens the turn itself: the next test

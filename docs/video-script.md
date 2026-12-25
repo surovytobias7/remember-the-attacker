@@ -140,8 +140,9 @@ replayed twice: memory off and on." (37 words)
 
 ### 4. The hard case: only the steps are the same (0:48-1:10)
 
-**Screen:** "How memory recognised W2-05": the four story cards and the green box, which ends with "No exact
-identifier of a confirmed attack matched by then". Then back to the chart of shot 1: memory on matches
+**Screen:** open the fold "More: how memory recognised the chosen example, every event of this attack, and
+the decision trace"; the next shot is in it too. "How memory recognised W2-05": the four story cards and the green box,
+which ends with "No exact identifier of a confirmed attack matched by then". Then back to the chart of shot 1: memory on matches
 confirmed-2 at step 5. End on memory off's last point, 71, one point under the cutoff of 72.
 
 **Narration:** "In this attack, the crew reuses nothing: no device, no payee, no network address. But its steps

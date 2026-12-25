@@ -161,11 +161,13 @@ worlds 104, 109, 116, 117 and 119). The rule was written before the tab, but not
 comes closest to a flag without getting one. On world 104 there is none, so there is no forgery to plant.
 
 **What the tab says against itself.** One chosen example is not a result, and this one is unusual: 19 of the
-22 attacks that the patterns add in the count are a help-desk reset, and W2-05 is not. A plain list that both
-detectors can read does as well as Meko: one sentence on the screen says so, and the counts are in the fold. And a rejected memory can still do something: it takes a place in a
+22 attacks that the patterns add in the count are a help-desk reset, and W2-05 is not. For
+catching attacks a plain list that both detectors can read does as well as Meko. The sentence on the screen says so, after
+what Meko is for: it keeps each pattern, the decisions it led to and its withdrawal, and from these a bank finds the
+cases that a mistake touched ([Two banks](#two-banks)). The counts are in the fold. And a rejected memory can still do something: it takes a place in a
 search. On world 100 that changes one of B's 1,040 decisions, and the tab says so there.
 
-![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the sentence that a plain shared list catches as many attacks](images/ui-second-detector.png)
+![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the sentence that says what Meko is for and that for catching attacks alone a plain shared list does as well](images/ui-second-detector.png)
 
 ### Recorded on live Meko
 
@@ -270,7 +272,7 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
    (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
    answer. The tab calls no model. The first session is about the [two banks](exchange.md) in world 101: a switch opens
    the decision as the agent read it in (Fake)Meko. The second asks which cases a withdrawn lesson of theirs touched, and
-   shows the answer's cases beside the list that code made afterwards. The other three are about world 105: there the
+   shows the answer's cases beside the list that code made afterwards, and says where today's list differs. The other three are about world 105: there the
    switch opens the decision in the run that the agent read about, and if the other tabs show another world, this one
    links to it.
 4. **One attack, step by step.** In this order:
@@ -286,10 +288,17 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
      memory on's first flag. For an attack that memory on never flags, it gives the two peak scores
      and the score that a hold or block needs, and says nothing about what memory had.
    - **The timeline** of the attack's events with each run's score (line) and action (marker shape:
-     ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
+     ○ allow, ◆ step-up, ■ hold, × block), the cutoff, the step-up level, the harm (marked as the
      evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
      where memory on first counted the confirmed pattern.
    - **The attack in the chart** can be changed under it.
+   - **One closed fold** holds all the rest, "More: how memory recognised the chosen example, every event of this
+     attack, and the decision trace". The story in it stays the chosen example's when another attack is in the chart;
+     on a world without a chosen example the title leaves it out. While a confirmation is withheld, the fold is
+     "More: the wave-2 attacks before and after, and the decision trace", and the withheld attacks' events stand above
+     it in folds of their own.
+
+   In the fold:
    - **Three figures of the whole world**, memory on against memory off: wave-2 campaigns caught before
      the harm, genuine customers flagged before wave 3, and the confirmed attacks memory on kept. The
      first two are the evaluator's view and say so.
