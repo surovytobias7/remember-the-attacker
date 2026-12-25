@@ -94,6 +94,7 @@ def test_the_page_gets_the_date_and_the_result_and_nothing_private(docs, tmp_pat
     assert done.results == docs / "results" / RESULTS
     assert "ran on live Meko on 1 February 2027 ([the live result](#the-live-result))" in page
     assert "has not run" not in page
+    assert "Never run" not in page
     assert "It counts pattern-1 of Bank A." in page
     assert "| pattern-1 of Bank B | at the first look, 0.8 s | 5.9 s, not yet after 2.1 s |" in page
     assert "| pattern-1 of Bank A (ended early) | not after 30.4 s | not asked |" in page

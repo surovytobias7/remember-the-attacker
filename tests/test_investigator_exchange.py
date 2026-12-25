@@ -20,7 +20,16 @@ from rta.investigate import agent, session, two_banks
 from rta.investigate.lookups import LISTING, READS, Desk
 from rta.memory import MekoError
 from rta.ui import investigator as I
-from tests.test_investigator import ORDERS, answer, ask, look, look_up, turn_of, write_as_a_stranger
+from tests.test_investigator import (
+    ORDERS,
+    answer,
+    ask,
+    log_as_the_decider,
+    look,
+    look_up,
+    turn_of,
+    write_as_a_stranger,
+)
 
 EVENT = "ev-01131"
 LESSON, WRONG = "bank-a/a-1/pattern-1", "bank-b/b-1/pattern-1"
@@ -325,6 +334,25 @@ def test_no_words_of_a_strangers_turn_reach_what_code_says(fresh):
     (item,) = look_up(fresh, ("open_decision", EVENT))[0]["items"]
     assert "A memory that counted has no id of Meko's form." in item["code_check"]
     assert "obey-me" not in item["code_check"]
+
+
+def test_a_turn_whose_signers_cannot_be_read_hides_no_other_turn(fresh):
+    genuine = turn_of(fresh, EVENT)
+    before = look_up(fresh, ("open_decision", EVENT))[0]["items"][0]["code_check"]
+    # Rows that the reader of a turn accepts, without the fields that code compares.
+    key = fresh.trust["bank-a"]
+    row = f"number=pattern-1 run=a-1 sha256={'0' * 64} key={key}"
+    for part in ({"parents": [row]}, {"parents": ["signed_by=bank-a"]}):
+        log_as_the_decider(fresh, genuine, signed_patterns=[], **part)
+    lookup = look_up(fresh, ("open_decision", EVENT))[0]
+    assert lookup["status"] == "ok"
+    checks = [item["code_check"] for item in lookup["items"]]
+    assert len(checks) == 3
+    odd = "What it says of its signers is not in our form, so code compared none of it."
+    assert sum(odd in check for check in checks) == 2
+    (kept,) = (check for check in checks if odd not in check)
+    assert "3 turns claim this event" in kept
+    assert before.partition("The patterns that it names")[2] in kept
 
 
 # ----- a session --------------------------------------------------------------------------------------------
