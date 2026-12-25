@@ -79,11 +79,12 @@ class Claim:
 def intro(session: Mapping[str, Any]) -> str:
     day = D.fmt_ts(datetime.fromisoformat(session["started"]))
     model = plain_markdown(session["model"]["model"])
+    where = "live Meko" if session["memory"]["meko"] == "live" else "FakeMeko"
     whose = "two banks' detectors, each with a key of its own," if two_banks(session) else "two detectors"
     return (
         f"**A recorded session, not a live one.** An agent ({model}) got this question and nothing else, and"
         f" chose itself what to look up in the memory that {whose} share. Recorded"
-        f" {day} UTC on FakeMeko, development world {session['memory']['world']}. No model runs here."
+        f" {day} UTC on {where}, development world {session['memory']['world']}. No model runs here."
     )
 
 

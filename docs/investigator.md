@@ -2,8 +2,8 @@
 
 **Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows only the
 question chooses what to look up in the detectors' shared memory, and answers with the ids it relied on. Code
-runs every lookup and checks the answer. The agent changes no score and stores no memory. It runs on FakeMeko,
-our stand-in, not live Meko.
+runs every lookup and checks the answer. The agent changes no score and stores no memory. It ran on FakeMeko,
+our stand-in, not [live Meko](#on-live-meko).
 
 ## Three questions, asked once each
 
@@ -67,6 +67,36 @@ It was asked once, as the others, with the same prompt. Our reading:
   confirmed that attack, so the lesson stands without the withdrawn source. It names two memories of the withdrawn
   pattern, but not that one is a copy which somebody planted. It made one lookup, did not open the case file, and does
   not say so.
+
+## On live Meko
+
+**Not run yet.** Question 4 can be asked once more about the exchange's [live run](exchange.md#the-live-run), on the two
+datapacks of that run. It needs that run complete, and the owner's yes.
+
+1. The dry run on FakeMeko. It calls no model, makes eight fixed lookups and prints the most that a live run may spend:
+   30 context searches, 10 memory searches and 10 knowledge-base searches. It stores no memory.
+
+   ```sh
+   uv run rta ask --question 4 --memory live
+   ```
+
+2. Ask what would refuse the live run now. This calls nothing:
+
+   ```sh
+   RTA_MEKO_MODE=live uv run rta ask --question 4 --memory live --run data/generated/exchange/<run> --check
+   ```
+
+3. Ask the question. It takes about two minutes and calls the model up to nine times, plus retries:
+
+   ```sh
+   RTA_MEKO_MODE=live uv run rta ask --question 4 --memory live --run data/generated/exchange/<run> --live-confirm
+   ```
+
+An answered question is not asked again, also not for a better answer. If the model or Meko fails, the session is kept
+as it is, and another try needs a reason: `--again "<why>"`. The session is published as it is, with our own reading.
+
+Tests take this path with a stub in the model's place, once over HTTP to an MCP server on the same machine with FakeMeko
+in it. How live Meko ranks the exchange's memories for the model's own searches is not known.
 
 ## What it can look up
 

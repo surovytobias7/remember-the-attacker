@@ -53,9 +53,12 @@ class LocalMeko:
 
 
 @contextmanager
-def local_meko(monkeypatch: Any, before: Callable[[str], None] | None = None) -> Iterator[LocalMeko]:
-    """The server, and the settings of a live run that lead to it and nowhere else."""
-    meko = LocalMeko(FakeMeko(), before)
+def local_meko(
+    monkeypatch: Any, before: Callable[[str], None] | None = None, store: FakeMeko | None = None
+) -> Iterator[LocalMeko]:
+    """The server, and the settings of a live run that lead to it and nowhere else. ``store``: what it holds
+    already."""
+    meko = LocalMeko(FakeMeko() if store is None else store, before)
     meko.thread.start()
     while not meko.server.started:
         time.sleep(0.01)
