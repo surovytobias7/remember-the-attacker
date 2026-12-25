@@ -216,7 +216,7 @@ class Desk:
             await self._signers.refresh(self.gateway)
             memories = [h for h in recall.hits if h.source == "memory"]
             return [
-                *map(_signed, memories, self._signers.memories(memories)),
+                *map(self._signed, memories, self._signers.memories(memories)),
                 *(self._passage(h) for h in recall.hits if h.source != "memory"),
             ]
         return [self._pattern(h) if h.source == "memory" else self._passage(h) for h in recall.hits]
@@ -233,6 +233,17 @@ class Desk:
             [hit.id, _in_form(EVENT, hit.metadata.get("event_id")),
              _in_form(CASE, hit.metadata.get("case_id"))],
         )  # fmt: skip
+
+    def _signed(self, hit: MemoryHit, said: Found) -> dict[str, Any]:
+        """The item of a memory among the patterns of two banks. The text of a withdrawal names the datapack,
+        whose id a session, which is published, does not show."""
+        text = hit.text.replace(str(self.gateway.datapacks.patterns), "(this datapack)")
+        found = {"text": text[:MAX_TEXT], "search_score": hit.score}
+        item = _item(hit.id, said.kind, found, said.check, said.ids)
+        if said.rejected:
+            # Also under the name that the bank signed, if a genuine signature gives one: it is withdrawn.
+            item["rejected"] = dict.fromkeys(said.ids[:2], said.rejected)
+        return item
 
     def _pattern(self, hit: MemoryHit) -> dict[str, Any]:
         found = {"text": hit.text[:MAX_TEXT], "search_score": hit.score}
@@ -402,16 +413,6 @@ def _turn(decision: Mapping[str, Any], message: Mapping[str, Any]) -> dict[str, 
     ]  # fmt: skip
     data = {"run": run, "text": text, "for_the_analyst": look_at(decision), "case_file_sha256": sha256}
     return _item(event_id, "decision", data, check, ids)
-
-
-def _signed(hit: MemoryHit, said: Found) -> dict[str, Any]:
-    """The item of a memory among the patterns of two banks."""
-    item = _item(hit.id, said.kind, {"text": hit.text[:MAX_TEXT], "search_score": hit.score}, said.check,
-                 said.ids)  # fmt: skip
-    if said.rejected:
-        # Also under the name that the bank signed, if a genuine signature gives one: it is withdrawn.
-        item["rejected"] = dict.fromkeys(said.ids[:2], said.rejected)
-    return item
 
 
 def _size(value: Any) -> int:

@@ -205,6 +205,9 @@ def test_the_withdrawal_itself_is_checked(memory):
     item = found(memory, "rta-withdrawn-pattern/v1 genuine_customer", row.id)
     assert item["code_check"].startswith(f"signature valid: bank-b took back its own {WRONG} at")
     assert (item["cite"], item["rejected"]) == ([row.id, WRONG], {})
+    pack = str(memory.datapacks.patterns)
+    assert pack in row.text
+    assert item["found"]["text"] == row.text.replace(pack, "(this datapack)")
     assert I.finding(item) == "signature valid"
 
 
