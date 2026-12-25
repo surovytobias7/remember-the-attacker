@@ -8,11 +8,14 @@ all rows of the second detector, the shared identifiers and the other live runs.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 README = " ".join((ROOT / "README.md").read_text("utf-8").split())
 SUBMISSION = " ".join((ROOT / "docs" / "submission.md").read_text("utf-8").split())
+
+RESULTS_PAGE = " ".join((ROOT / "docs" / "results.md").read_text("utf-8").split())
 
 
 def result(name: str) -> dict:
@@ -32,6 +35,12 @@ def strict(arm: str, share: float) -> dict:
 def caught(arm: str, share: float) -> int:
     """Wave 2 caught early at that cutoff."""
     return strict(arm, share)["caught_before_by_wave"]["2"]
+
+
+def test_the_study_table_has_the_header_that_the_protocol_asks_for():
+    (header,) = set(re.findall(r"_Generator world-v1\.1; .+?_(?= )", RESULTS_PAGE))
+    assert header in README
+    assert header in SUBMISSION
 
 
 def test_the_study_table():
@@ -80,7 +89,7 @@ def test_the_second_detector_with_claude_agents():
         f"caught **{caught_['rebuild']} of 120** returning attacks with A's patterns, "
         f"{caught_['no_rebuild']} with Meko but without them and {caught_['without_meko']} without Meko; "
         f"it flagged {flagged['rebuild']}, {flagged['no_rebuild']} and {flagged['without_meko']} "
-        "of 2,680 genuine customers."
+        f"of 2,680 genuine customers. One that ran all the time caught {caught_['one_detector']}."
     ) in README
     assert caught_["plain_list"] >= caught_["rebuild"]
     assert "A plain shared list does as well" in README
@@ -148,6 +157,10 @@ def test_the_shared_identifiers():
         f"{caught_['postgres_only']} of the {normal['campaigns']} alone, the signed patterns from Meko "
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
+    assert (
+        "With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches "
+        f"more: {caught_['postgres_only']}, against {caught_['rebuild']}."
+    ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
     assert "Where no identifier is reused, the table adds nothing." in SUBMISSION
@@ -160,7 +173,7 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         for cutoff in ("80", "72")
     ]
     assert (
-        f"If we flag about {times[0]} to {times[1]} times as many customers, "
+        f"If we flag about {times[0]} to {times[1]} times as many genuine customers, "
         "the patterns add one attack or none."
     ) in README
     assert (
@@ -180,8 +193,9 @@ def test_the_customers_who_meet_a_remembered_identifier():
     share = round(100 * settings["5%"]["colliding"]["customers"] / customers)
     assert (
         f"where about {share}% did, memory's false alarms rose from "
-        f"{none['memory']['genuine_flagged']} to {five['memory']['genuine_flagged']} of {customers:,}; "
-        f"without memory, {none['off']['genuine_flagged']} to {five['off']['genuine_flagged']}"
+        f"{none['memory']['genuine_flagged']} to {five['memory']['genuine_flagged']} of {customers:,}, "
+        "more than our study allowed; without memory, "
+        f"{none['off']['genuine_flagged']} to {five['off']['genuine_flagged']}"
     ) in README
     assert (
         f"about {share}% of the genuine customers used such an identifier once. Memory's false alarms rose "
@@ -239,8 +253,8 @@ def test_the_library_on_live_meko():
     again = result("library-extra-live.json")["this_run"]["hit_at_3"]["updates"]
     assert again["of"] == live["of"]
     assert (
-        "One more word in each question, an opt-in, brought "
-        f"{again['found']} ([why](docs/library-ranking.md))." in README
+        "In a second run with one more word in each question, a setting the study does not use, it was "
+        f"{again['found']} of {again['of']} ([why](docs/library-ranking.md))." in README
     )
 
 

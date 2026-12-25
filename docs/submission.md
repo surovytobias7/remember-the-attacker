@@ -93,11 +93,12 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
 - **Limits.** The worlds are synthetic, from one generator. Genuine customers there never use an attacker's
   account, device, number or server, so an exact match with a confirmed attack raises no false alarm, and the
   equal 4.7% in the table rests partly on this. In a real bank it can raise one: a mule account also gets
-  genuine payments, and many people share one VPN exit ([the synthetic world](world.md#oracle-check)). In
-  [a stress test](shared-identifier-stress.md) on development worlds, with rules agents on FakeMeko, about 5% of the
-  genuine customers used such an identifier once. Memory's false alarms rose from 102 to 170 of 2,680, beyond the
-  study's margin of 1 percentage point; without memory they rose from 93 to 99. The
+  genuine payments, and many people share one VPN exit ([the synthetic world](world.md#oracle-check)). The
   pooled false-alarm rates are under the 5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds.
+- **When genuine customers do share one ([a stress test](shared-identifier-stress.md), not a study result).** On
+  development worlds, with rules agents on FakeMeko, about 5% of the genuine customers used such an identifier once.
+  Memory's false alarms rose from 102 to 170 of 2,680, beyond the study's margin of 1 percentage point; without memory
+  they rose from 93 to 99.
 
 ### What ran on live Meko
 
@@ -174,7 +175,8 @@ On the 20 development worlds, on FakeMeko, a second detector starts empty after 
 | without Meko | 36 (47) | 7 (45) | 41 (38) | 0 (38) |
 | the detector that ran all the time | 110 (61) | 50 (62) | 110 (58) | 58 (58) |
 
-Nearly all that the patterns add is one attack, the help-desk reset, and a plain shared list would do as well. Claude
+Nearly all that the patterns add is one attack, the help-desk reset, which is not the attack of
+[the example below](#one-decision-in-one-minute), and a plain shared list would do as well. Claude
 agents are counted at the study's cutoffs, 88 without Meko and 89 with it; at 89 for both, the detector without Meko
 catches 30 instead of 36, and 1 instead of 7. With Claude agents at cutoffs of 72 and 80, where about 5 and 4 times
 as many genuine customers are flagged, the patterns add one attack or none. The rules agents are counted at their own cutoff, 72. The rule for the Claude count was committed before its code and its run. Neither count is a study

@@ -52,8 +52,8 @@ Open the tab **Why Meko? A second detector**; press **Start detector B**.
 
 ![Four agents, Meko, a decider, and code that checks every hit](docs/images/architecture.svg)
 
-Four agents watch logins, devices, transactions and support calls, and write notes on what looks risky to Meko. A
-decider searches it, and code checks every hit. Phone numbers and other exact identifiers never go to Meko.
+Four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks every hit.
+Phone numbers and other exact identifiers never go to Meko.
 
 **For judges:** [three decisions on live Meko](docs/three-decisions.md), then
 [five on FakeMeko](docs/walkthroughs-reported.md) (four from the study), each set with a miss;
@@ -62,7 +62,7 @@ decider searches it, and code checks every hit. Phone numbers and other exact id
 ## Does remembering help?
 
 [Our study](docs/results.md), planned in advance, ran the same Claude agents with and without memory on twenty
-simulated months. It used FakeMeko and one detector, so it tests remembering, not Meko.
+simulated months. It used FakeMeko and one detector: it tests remembering, not Meko.
 
 | | With memory | Without memory |
 |---|---|---|
@@ -80,38 +80,48 @@ With at most 1% of genuine customers flagged, memory catches
 [96 of 120](docs/results.md#at-stricter-cutoffs-exploratory-no-test) returning attacks, the same agents without it 27,
 fixed rules 44. No test: we picked the limit with the widest gap after seeing the results.
 
+<details>
+<summary>Versions and cutoffs (τ) of the study</summary>
+
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
+</details>
+
 ![The same attack: never flagged without memory, blocked with it](docs/images/demo.gif)
 
 _Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result._
 
 ## Does sharing help?
 
-On FakeMeko and twenty months we developed on, [a second detector with Claude agents](docs/second-detector-model.md)
-that started empty caught **67 of 120** returning attacks with A's patterns, 34 with Meko but without them and 36
-without Meko; it flagged 43, 38 and 47 of 2,680 genuine customers. A plain shared list does as well, and nearly all the
-gain is against one attack, the help-desk reset. If we flag about 4 to 5 times as many customers, the patterns add one
-attack or none. Not a study result.
+On FakeMeko and twenty months we developed on (not a study result),
+[a second detector with Claude agents](docs/second-detector-model.md) that started empty caught **67 of 120** returning
+attacks with A's patterns, 34 with Meko but without them and 36 without Meko; it flagged 43, 38 and 47 of 2,680 genuine
+customers. One that ran all the time caught 110.
+
+A plain shared list does as well. Nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
+attack in the four steps above. If we flag about 4 to 5 times as many genuine customers, the patterns add one attack or
+none. With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97, against
+71.
 
 ## On live Meko
 
-_24 December 2026, development data, fixed rules; not study results.
+_Single runs of 24 December 2026, development data, fixed rules; not study results.
 [All live runs](docs/submission.md#what-ran-on-live-meko)._
 
-- **Two detectors and a forgery.** In a month whose crews reuse no identifier, detector B caught **3 of 6** returning
-  attacks, all help-desk resets; counted offline, none without Meko and one without A's patterns. The forged pattern
-  came back in 5 of 5 searches and was rejected each time
-  ([every catch](docs/live-second-detector.md#the-live-result)).
+- **Two detectors and a forgery.** With crews that reuse no identifier, detector B caught **3 of 6** returning attacks,
+  all help-desk resets; counted offline, none without Meko and one without A's patterns. The forged pattern came back
+  in 5 of 5 searches and was rejected each time ([every catch](docs/live-second-detector.md#the-live-result)).
 - **A search that chose worse than chance.** With 60 patterns stored, at least one of the three returned was usable
   for 110 of 224 case updates; FakeMeko reached 219, a random pick 171. Likely cause: Meko about halves the score of a
-  memory that holds every word of the question. One more word in each question, an opt-in, brought 223
-  ([why](docs/library-ranking.md)).
+  memory that holds every word of the question. In a second run with one more word in each question,
+  a setting the study does not use, it was 223 of 224 ([why](docs/library-ranking.md)).
 
 ## Limits
 
 - All data is generated, with [far more attacks](docs/world.md) than in reality.
 - **No genuine customer in the study shares an attacker's identifier; in reality some will.** In
   [a stress test](docs/shared-identifier-stress.md) where about 5% did, memory's false alarms rose from 102 to 170 of
-  2,680; without memory, 93 to 99 (fixed rules).
+  2,680, more than our study allowed; without memory, 93 to 99 (fixed rules, not a study result).
 - With or without memory, 8 or 9 of 20 months exceed our 5% limit for false alarms.
 - Without memory, Claude agents caught 75 returning attacks, fixed rules 80.
 
