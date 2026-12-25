@@ -1069,7 +1069,7 @@ def main() -> None:
     with tabs[6]:
         meko_tab(every, args.runs, show)
     with tabs[-1]:
-        investigator_tab(every, show, render_why)
+        investigator_tab(every, render_why)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.

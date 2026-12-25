@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from html import escape
 from typing import Any
 
+from rta.detect.decision_record import REASONS, from_trace
 from rta.investigate.session import BACKED, FILES, NOT_BACKED, PARTLY, _plain
+from rta.investigate.world import SECOND, Memory
 from rta.ui import data as D
 
 TAB = "Ask why"
@@ -172,6 +174,38 @@ def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:
         for lookup in session["lookups"]
         for item in lookup["items"]
     ]
+
+
+def as_decided(world: D.World, memory: Memory) -> D.Demo:
+    """The run of detector 2 that the investigator read about, with the forged pattern in its memory. The
+    second detector's tab replays the same world without the forgery, so there other memories come back."""
+    run = memory.decided
+    if run is None:
+        raise ValueError("this memory does not hold the run that wrote it")
+    shown = D.make_run(
+        world, D.ON, run_id=SECOND, stats=run.stats, outcomes={}, decisions=run.decisions, traces=run.traces
+    )
+    return D.Demo(world, {D.ON: shown})
+
+
+def why(demo: D.Demo, event: str) -> D.WhyView:
+    """The decision at ``event``. For the recalled patterns the panel's own words are made for a detector that
+    trusts only what it learned itself. Here they are the ones of the decision that the detector logged, and
+    the writer is the detector that signed the pattern, or unknown."""
+    view = D.why(demo, D.ON, event)
+    logged = {m["memory_id"]: m for m in from_trace(demo.runs[D.ON].trace_by_event[event])["memories"]}
+
+    def as_logged(use: D.MemoryUse) -> D.MemoryUse:
+        if use.pack != "patterns":
+            return use
+        words = REASONS["patterns"].get(logged[use.memory_id]["why"], logged[use.memory_id]["why"])
+        return replace(
+            use,
+            verdict=f"{'accepted' if use.verified else 'rejected'}: {words}",
+            written_by=use.pattern_id.partition("/")[0] if use.pattern_id else "unknown, not signed",
+        )
+
+    return replace(view, memories_used=tuple(map(as_logged, view.memories_used)))
 
 
 # ----- html: one line each, so that no word of the model or of Meko is read as Markdown -------------------

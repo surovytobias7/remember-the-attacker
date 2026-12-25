@@ -386,7 +386,7 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    shown, but a test checks that the tab's counts equal them when nothing is held out.
 8. **Ask why**: three recorded sessions of an [investigator agent](investigator.md) that answers an analyst from
    (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
-   answer. A switch opens the alert in the second detector's replay. The tab calls no model. The sessions are
+   answer. A switch opens the decision itself, from the run that the agent read about. The tab calls no model. The sessions are
    about world 105, so on another world the tab links to it, and the what-if switches change nothing here.
 
 ## Two views, kept apart

@@ -1,19 +1,20 @@
 """The demo's tab "Ask why": a layout over ``rta.ui.investigator``.
 
 The question, then the lookups that the agent chose, code's check and our reading of the answer, all beside
-the answer with its ids. The alert itself opens in the demo's replay of detector B, which decides the same.
+the answer with its ids. A switch opens the decision itself, from the run that the investigator read about.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 from rta.investigate.recorded import READING, recorded
 from rta.investigate.session import NotASession
+from rta.investigate.world import build
 from rta.ui import data as D
 from rta.ui import investigator as I
-from rta.ui.two_detectors_app import get_meeting
 
 try:
     import streamlit as st
@@ -32,12 +33,16 @@ CSS = """
 """
 
 
-def investigator_tab(demo: D.Demo, show: D.Showcase | None, why: Why) -> None:
-    """The tab. ``demo`` and ``show`` are the first tab's; only opening the alert needs them."""
-    st.fragment(_tab)(demo, show, why)
+def get_decided(seed: int, _world: D.World) -> D.Demo:
+    return I.as_decided(_world, asyncio.run(build()))
 
 
-def _tab(demo: D.Demo, show: D.Showcase | None, why: Why) -> None:
+def investigator_tab(demo: D.Demo, why: Why) -> None:
+    """The tab. Only opening the alert needs ``demo``, the first tab's, for its events."""
+    st.fragment(_tab)(demo, why)
+
+
+def _tab(demo: D.Demo, why: Why) -> None:
     try:
         sessions = recorded()
     except (OSError, NotASession) as exc:
@@ -70,17 +75,16 @@ def _tab(demo: D.Demo, show: D.Showcase | None, why: Why) -> None:
             st.markdown(f"*Not found out:* {I.plain_markdown(session['answer']['not_found'])}")
     with st.expander("Everything that came back, and what code found about it"):
         st.table(I.returned(session), hide_header=False)
-    _alert(session, demo, show, why)
+    _alert(session, demo, why)
 
 
-def _alert(session: Any, demo: D.Demo, show: D.Showcase | None, why: Why) -> None:
+def _alert(session: Any, demo: D.Demo, why: Why) -> None:
     event, world = session["question"]["event_id"], session["memory"]["world"]
     if demo.seed != world:
         st.markdown(f"The alert {event} is in world {world}: [open that world](?world={world}).")
         return
-    if not st.toggle(f"Open the alert {event} in the replay of detector B (detector-2)", key="ask-alert"):
+    if not st.toggle(f"Open the decision at {event}, as detector-2 made it", key="ask-alert"):
         return
-    with st.spinner("Detector B replays (rules agents, FakeMeko)…"):
-        cached = st.cache_resource(show_spinner=False, max_entries=40)(get_meeting)
-        replayed = cached(demo.seed, demo, show).demo
-    why(replayed, D.why(replayed, D.ON, event))
+    with st.spinner("The two detectors replay (rules agents, FakeMeko)…"):
+        decided = st.cache_resource(show_spinner=False)(get_decided)(world, demo.world)
+    why(decided, I.why(decided, event))
