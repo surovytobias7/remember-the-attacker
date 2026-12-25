@@ -23,7 +23,7 @@ from rta.detect.noreuse import CUTOFF, World, read_world
 from rta.detect.pipeline import Pipeline, RunResult
 from rta.detect.run import AGENT_NAMES
 from rta.detect.second import new_detector
-from rta.memory import FakeMeko, MekoError, MemoryGateway, MemoryHit
+from rta.memory import FakeMeko, MekoError, MemoryGateway, MemoryHit, Recall
 from rta.memory.errors import TransportFailed
 from rta.memory.factory import FAKE_DATAPACKS
 
@@ -517,21 +517,47 @@ def test_patterns_of_a_signer_who_is_not_trusted_hide_no_other(world: World) -> 
     assert "unknown_signer" in {m.get("rejected") for m in recalled(result)}
 
 
-def test_a_withdrawal_of_an_earlier_run_waits_until_its_pattern_is_read(world: World) -> None:
-    """The analyst speaks before any search has returned the pattern: the run goes on, and says so."""
+@pytest.mark.parametrize("missed", [0, 21])
+def test_a_withdrawal_of_an_earlier_run_waits_and_its_pattern_never_counts(world: World, missed: int) -> None:
+    """The analyst speaks before any search has returned the pattern. ``missed``: so many searches return
+    nothing, so that the first one that returns it is on a case that the pattern matches."""
     fake = FakeMeko()
     first(world, fake)
     after = split(world)[1]
     start = epoch(after[0]["ts"])
-    early = Withdrawal("confirmed-2", start, run="bank-a")
+    memory = detector(fake, "bank-a", "later")
+    search, asked = memory.gateways["decider"].recall_pattern_candidates, []
+
+    async def later(question: str, limit: int) -> Recall:
+        asked.append(question)
+        return await search(question, limit) if len(asked) > missed else Recall((), False)
+
+    memory.gateways["decider"].recall_pattern_candidates = later  # type: ignore[method-assign]
+    names = [f"confirmed-{n}" for n in (1, 2, 3, 99)]  # nobody ever signed for the last one
     b = ExchangePipeline(
-        world.accounts, make_agents("rules"), detector(fake, "bank-a", "later"), [], run_id="later",
-        withdrawals=[early, Withdrawal("confirmed-99", start, run="bank-a")], cutoff=CUTOFF,
+        world.accounts, make_agents("rules"), memory, [], run_id="later", cutoff=CUTOFF,
+        withdrawals=[Withdrawal(name, start, run="bank-a") for name in names],
     )  # fmt: skip
     result = asyncio.run(b.run(json.loads(json.dumps(after))))
     said = result.stats["exchange"]
-    assert said["withdrawals_waiting"] == ["confirmed-99"]  # nobody ever signed for that one
-    assert [w["pattern_id"].rsplit("/", 1)[-1] for w in said["withdrawn"]] == ["pattern-2"]
+    assert len(asked) > missed
+    assert "confirmed-99" in said["withdrawals_waiting"]
+    assert said["withdrawn"]
+    assert len(said["withdrawn"]) + len(said["withdrawals_waiting"]) == 4
+    assert not counted(result)
+    # Without the withdrawals one of them does count.
+    clean = FakeMeko()
+    first(world, clean)
+    assert counted(replay(world, detector(clean, "bank-a", "control"), after))
+
+
+def test_a_withdrawal_for_nothing_that_this_run_signed_is_an_error(world: World) -> None:
+    b = ExchangePipeline(
+        world.accounts, make_agents("rules"), detector(FakeMeko(), "bank-a"), [], run_id="bank-a",
+        withdrawals=[Withdrawal("confirmed-7", 1)],
+    )  # fmt: skip
+    with pytest.raises(ValueError, match="knows no pattern that it signed for that confirmation"):
+        asyncio.run(b.run(json.loads(json.dumps(world.events[:1]))))
 
 
 # ----- the switch ----------------------------------------------------------------------------------

@@ -9,7 +9,9 @@ import os
 import re
 from collections.abc import Mapping
 from functools import partial
+from multiprocessing import Pipe
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,7 +24,8 @@ from rta.detect.exchange_count import A_TO_B, ALONE, B_TO_A, EXCHANGE, ONE, PLAI
 from rta.detect.exchange_world import PATTERNS, A, B, Wrong, bank, ends, genuine, in_order, plan
 from rta.detect.features import epoch
 from rta.detect.second import KINDS, SEEDS, World, read
-from rta.memory import FakeMeko
+from rta.memory import FakeMeko, MekoError
+from rta.memory.errors import QuotaExhausted
 
 DOCS = Path(__file__).parents[1] / "docs"
 PAGE = (DOCS / "exchange.md").read_text("utf-8")
@@ -133,7 +136,26 @@ def test_a_detector_that_fails_is_reported_and_no_process_is_left(world: World) 
         asyncio.run(broken())
 
 
-def test_an_error_of_meko_reaches_the_detector_as_itself(world: World) -> None:
+@pytest.mark.parametrize("quota", [True, False])
+def test_an_error_of_meko_reaches_the_detector_as_itself(quota: bool) -> None:
+    """A gateway switches itself off for a used-up quota, but not for another error."""
+    store = FakeMeko(quota={"memory_search": 0} if quota else {})
+    if not quota:
+        store._memory_get_all = refuse  # type: ignore[method-assign]
+    ours, theirs = Pipe()
+    answer = process.Remote._answer(SimpleNamespace(store=store), "memory_get_all", {"datapack_id": PATTERNS})
+    theirs.send(asyncio.run(answer))
+    with pytest.raises(MekoError) as raised:
+        asyncio.run(process.PipeTransport(ours).call("memory_get_all", {"datapack_id": PATTERNS}))
+    assert isinstance(raised.value, QuotaExhausted) == quota
+    assert str(raised.value).count("memory_get_all") == 1
+
+
+def refuse(_args: dict[str, Any]) -> dict[str, Any]:
+    raise MekoError("memory_get_all", "internal error")
+
+
+def test_without_a_quota_both_detectors_go_on_alone(world: World) -> None:
     """With no quota for searches and listings nothing of the other bank counts, and both go on alone."""
     store = FakeMeko(quota={"memory_search": 0})
 
@@ -233,8 +255,10 @@ def test_the_story_is_what_the_detectors_did(
     for name, refused in found.refused.items():
         assert refused.counted == 0
         assert refused.copies > 0
-        assert refused.searches >= refused.copies
-        assert name in (A, B)
+        later = [
+            t for t in runs[WITHDRAWN].sides[name].pipeline.traces if epoch(t["ts"]) > wrong.withdrawn_at
+        ]
+        assert refused.copies <= refused.updates <= len(later)
     assert found.withdrawn["withdrawn"]["by"] == bank(wrong.account_id)
     assert found.changed
     assert all(c.account_id in genuine(world) for c in found.changed)
@@ -252,6 +276,7 @@ def test_the_command_tells_the_story_in_five_points(
     for text in (
         "confirmed 8 attacks on their own customers, and one genuine customer by mistake",
         "Bank A signed a pattern of its own, derived from Bank B's pattern-1 (withdrawn) and Bank B's",
+        "Bank B's pattern-1 is the mistake of point 4.",
         "after that first alarm",  # the other bank's patterns were not needed to stop that one
         "with Bank A's pattern-1, 2 minutes before the harm. Score 79. Alone it scores 68",
         "It counted 0 times.",
@@ -293,6 +318,7 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     after = {json.dumps(w["genuine_flagged_after"], sort_keys=True) for w in wrong.values()}
     assert len(after) == 1  # the same in both kinds
     [numbers] = map(json.loads, after)
+    assert [(part["only_with_it"], part["only_without_it"]) for part in against] == [(4, 1), (12, 0)]
     assert resets > gained * 3 / 4  # the rule's third point
     assert {caught[kind][PLAIN_LIST] - caught[kind][EXCHANGE] for kind in KINDS} == {1}
     assert numbers[WITHDRAWN] == numbers[EXCHANGE]
@@ -303,6 +329,10 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"{flagged[NORMAL][EXCHANGE]} against {flagged[NORMAL][ALONE]}, and"
         f" {flagged[NO_REUSE][EXCHANGE]} against {flagged[NO_REUSE][ALONE]}",
         f"Of the {gained} attacks that only the exchange catches, {resets} are the help-desk reset",
+        "{} of 4 in the normal worlds and {} of 12 in the others".format(
+            *(part["only_with_it_by_playbook"]["A5"] for part in against)
+        ),
+        "In the normal worlds the exchange also loses 1 attack that a detector catches alone",
         f"catches more**, {both({k: c[ONE] for k, c in caught.items()})}. It also flags"
         f" {both({k: f[ONE] for k, f in flagged.items()})} genuine customers",
         f"{sum(w['worlds'] for w in wrong.values())} of the 40 worlds have a wrong confirmation, and"
