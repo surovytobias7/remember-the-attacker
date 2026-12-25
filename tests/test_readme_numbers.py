@@ -91,11 +91,9 @@ def test_the_second_detector_with_claude_agents():
         f"{cells[0]} | **{caught_['rebuild']}** ({flagged['rebuild']}) | {cells[1]} |"
     ) in README
     assert "| | No sharing | Signed patterns on Meko | A plain shared list |" in README
-    assert caught_["plain_list"] >= caught_["rebuild"]  # "a plain list helps as much"
-    assert (
-        f"without the signed patterns the empty detector caught {caught_['no_rebuild']}; "
-        f"one that ran all the time caught {caught_['one_detector']}."
-    ) in README
+    assert caught_["plain_list"] >= caught_["rebuild"]  # "a plain shared list catches as many"
+    resets = total["by_playbook"]["A5"]
+    assert resets["rebuild"] - resets["without_meko"] >= 0.9 * (caught_["rebuild"] - caught_["without_meko"])
     # The table in the submission: Claude, Claude without reuse, rules agents, rules agents without reuse.
     for name, row in {
         "with the signed patterns": "rebuild",
@@ -160,12 +158,6 @@ def test_the_shared_identifiers():
         f"{caught_['postgres_only']} of the {normal['campaigns']} alone, the signed patterns from Meko "
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
-    assert (
-        "Where attackers reuse identifiers, for the same detector with fixed rules, "
-        "[a table of exact identifiers](docs/shared-identifiers.md) without Meko catches "
-        f"more: {caught_['postgres_only']} of {normal['campaigns']}, against {caught_['rebuild']} with A's "
-        "patterns from Meko."
-    ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
     assert "Where no identifier is reused, the table adds nothing." in SUBMISSION
@@ -178,9 +170,8 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         for cutoff in ("80", "72")
     ]
     assert (
-        "If the empty detector flags "
-        f"about {times[0]} to {times[1]} times as many genuine customers, "
-        "the patterns add one attack or none to it."
+        "in the first it is gone if the detector flags "
+        f"about {times[0]} to {times[1]} times as many genuine customers"
     ) in README
     assert (
         f"at cutoffs of 72 and 80, where about {times[1]} and {times[0]} times as many genuine customers "
@@ -252,15 +243,17 @@ def test_the_library_on_live_meko():
     assert live["found"] < chance  # "worse than chance"
     assert f"With {run['library']['patterns']} patterns stored" in README
     assert (
-        "at least one of the three returned was usable "
-        f"for {live['found']} of {live['of']} case updates;" in README
+        f"at least one of the three returned was usable for {live['found']} of {live['of']} case updates; "
+        f"a random pick gives {chance:.0f}." in README
     )
-    assert f"FakeMeko reached {fake['found']}, a random pick {chance:.0f}" in README
+    assert (
+        f"On FakeMeko it was {fake['found']}, and three at random would do it for {chance:.0f}." in SUBMISSION
+    )
     again = result("library-extra-live.json")["this_run"]["hit_at_3"]["updates"]
     assert again["of"] == live["of"]
     assert (
-        "In a second run with one more word in each question, a setting the study does not use, it was "
-        f"{again['found']} of {again['of']} ([why](docs/library-ranking.md))." in README
+        "With one more word in each question, a setting the study does not use, it was "
+        f"{again['found']} ([why](docs/library-ranking.md)," in README
     )
 
 
@@ -291,14 +284,11 @@ def test_two_banks_that_teach_each_other():
             f"| {label} | {caught_['alone']} ({flagged['alone']}) | **{caught_['exchange']}** "
             f"({flagged['exchange']}) | {caught_['plain_list']} ({flagged['plain_list']}) |"
         ) in README
-    # "for banks whose attackers reuse nothing, nearly all the gain is against help-desk resets"; in the usual
-    # worlds it is not, and the README does not say it of them.
+    # In the usual worlds the gain is not mostly resets, and the README does not say it of that row.
     resets = no_reuse["by_playbook"]["A5"]
     gain = no_reuse["caught"]["exchange"] - no_reuse["caught"]["alone"]
     assert resets["exchange"] - resets["alone"] >= 0.9 * gain
-    assert (
-        "for banks whose attackers reuse nothing, nearly all the gain is against help-desk resets" in README
-    )
+    assert "In the first and the last row nearly all the gain is against help-desk resets" in README
     rows = {
         "each bank alone": "alone",
         "**both teach each other**": "exchange",
@@ -312,7 +302,7 @@ def test_two_banks_that_teach_each_other():
             for total in (usual, no_reuse)
         )
         assert f"| {label} | {cells} |" in SUBMISSION
-    assert "but a plain list helps as much." in README
+    assert "**A plain shared list catches as many attacks.**" in README
     assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())
 
 
@@ -321,7 +311,8 @@ def test_what_the_investigator_said_of_the_two_banks():
     session = json.loads(path.read_text("utf-8"))
     assert session["question"]["text"].startswith("Why was this customer blocked, and who taught us that?")
     said = " ".join(claim["text"] for claim in session["answer"]["claims"]).lower()
-    assert "who taught us: bank-a" in said  # it was asked at the other one, bank B
+    assert session["memory"]["asked_at"] == "bank-b"
+    assert "who taught us: bank-a" in said
     assert "built its pattern from two bank-b patterns" in said
     assert "bank-b/b-1/pattern-1, was withdrawn by bank-b" in said
     assert "nobody has withdrawn it" in said  # bank A's own pattern
