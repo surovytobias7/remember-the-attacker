@@ -29,6 +29,7 @@ from rta.detect.exchange import (
     WITHDRAWAL,
     WITHDRAWN,
     Exchange,
+    Ref,
     _ref,
     new_key,
 )
@@ -175,6 +176,11 @@ class Signers:
         )
         return Found("withdrawal", check, (hit.id, name))
 
+    def named(self, name: str) -> list[Ref]:
+        """The patterns of this name whose own signature, or the signature of whose withdrawal, is valid."""
+        known = {*self.exchange.known, *self.exchange.withdrawn}
+        return [ref for ref in known if self.exchange.name_of(ref) == name]
+
     # ----- what a decision turn says ---------------------------------------------------------------
 
     async def turn(self, gateway: MemoryGateway, decision: Mapping[str, Any]) -> tuple[str, list[str]]:
@@ -221,8 +227,7 @@ class Signers:
 
     def _named(self, said: Mapping[str, Any]) -> tuple[str, list[str]]:
         rows = [*said["patterns"], *said["parents"]]
-        named = {_ref({"pattern_id": r["number"], "run": r["run"], "sha256": r["sha256"],
-                       "signer": r["key"]}): r for r in reversed(rows)}  # fmt: skip
+        named = {_ref_of(r): r for r in reversed(rows)}
         if not named:
             return "", []
         claimed = {w["pattern_id"] for w in said["withdrawals"]}
@@ -253,6 +258,22 @@ class Signers:
             " The patterns that it names, by the banks' public keys and the signed withdrawals in Meko now:"
             f" {'; '.join(lines)}{more}."
         ), ids
+
+
+def counted(decision: Mapping[str, Any]) -> set[Ref] | None:
+    """The patterns that a turn says counted, each by its signer's key and the hash of its signed content, or
+    None if the turn does not say it. Its fields may hold anything."""
+    if decision["exchange"] is None:
+        return None if decision["patterns"] else set()
+    try:
+        return {_ref_of(row) for row in decision["exchange"]["patterns"] if row["counted"]}
+    except Exception:
+        return None
+
+
+def _ref_of(row: Mapping[str, Any]) -> Ref:
+    return _ref({"pattern_id": row["number"], "run": row["run"], "sha256": row["sha256"],
+                 "signer": row["key"]})  # fmt: skip
 
 
 def _withdrawn(why: Mapping[str, str]) -> str:
