@@ -186,7 +186,7 @@ result ([Claude agents](second-detector-model.md), [rules agents](second-detecto
 mode](exchange.md) both do. Each detector signs with a key of its own, so a signature says who signed. A pattern names
 the patterns that it was derived from. And the bank that signed a wrong confirmation can withdraw it: once the signed
 withdrawal is in Meko, the detectors that read it stop using the pattern, also a copy that somebody plants again. With
-`--complete-turns` each bank also keeps its whole decision in Meko: who taught it, and what was withdrawn.
+`rta exchange --complete-turns` each bank also keeps its whole decision in Meko: who taught it, and what was withdrawn.
 
 On the same development worlds, with rules agents and FakeMeko, each bank guards half of the customers. Returning
 attacks caught, of 120, and genuine customers flagged, of 2,680:
