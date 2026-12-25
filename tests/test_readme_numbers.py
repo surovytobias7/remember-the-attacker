@@ -1,6 +1,6 @@
 """Numbers in the README against the published result files in ``docs/results``.
 
-The study's table, the catches at 1%, the second detector, the stress test and two live runs. What the
+The study's table, the second detector, the stress test and two live runs. What the
 README leaves out stands in ``docs/submission.md`` and is checked there: the other limits, the money sent,
 all rows of the second detector, the shared identifiers and the other live runs.
 """
@@ -115,12 +115,11 @@ def test_the_second_detector_with_claude_agents():
 
 
 def test_the_catches_with_at_most_one_percent_flagged():
-    memory, without, rules = (caught(arm, 0.01) for arm in ARMS)
-    assert "With at most 1% of genuine customers flagged, memory catches" in README
+    memory, without = (caught(arm, 0.01) for arm in ("C", "A"))
     assert (
-        f"[{memory} of 120](docs/results.md#at-stricter-cutoffs-exploratory-no-test) returning attacks, "
-        f"the same agents without it {without}, fixed rules {rules}."
-    ) in README
+        f"With at most 1% of genuine customers flagged, memory still catches **{memory} of 120** returning "
+        f"campaigns and the same agents without memory **{without}**;"
+    ) in SUBMISSION
 
 
 def test_the_catches_at_the_other_limits():
@@ -158,10 +157,10 @@ def test_the_shared_identifiers():
         f"{caught_['postgres_only']} of the {normal['campaigns']} alone, the signed patterns from Meko "
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
+    assert caught_["postgres_only"] > caught_["rebuild"]
     assert (
         "Where attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without "
-        f"Meko catches more: {caught_['postgres_only']} of {normal['campaigns']}, "
-        f"against {caught_['rebuild']} with the patterns (the empty detector, fixed rules;"
+        "Meko gives an empty detector more"
     ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
@@ -322,6 +321,14 @@ def test_what_the_investigator_said_of_the_two_banks():
     assert "built its pattern from two bank-b patterns" in said
     assert "bank-b/b-1/pattern-1, was withdrawn by bank-b" in said
     assert "nobody has withdrawn it" in said  # bank A's own pattern
+    lookups = {
+        path.name[:5]: len(json.loads(path.read_text("utf-8"))["lookups"])
+        for path in (ROOT / "rta" / "investigate" / "sessions").glob("ask-*.json")
+    }
+    assert (lookups["ask-4"], lookups["ask-3"]) == (1, 4)
+    assert (
+        "One lookup was enough, because the decision keeps its whole chain; another question took" in README
+    )
     for page in (README, SUBMISSION):
         assert "unasked that one of the two patterns behind" in page
         assert "had been withdrawn; the lesson itself had not." in page
@@ -333,13 +340,32 @@ def test_whom_a_withdrawn_mistake_touched():
     (world,) = (world for world in counts["worlds"] if world["seed"] == 101)
     advice = [case["advice"] for case in world["cases"]]
     assert sorted(advice) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
-    assert "touched five customers: two would have been held, not blocked; three stay blocked." in README
+    lowered = [case["genuine"] for case in world["cases"] if case["advice"] == "lower to a hold"]
+    assert sorted(lowered) == [False, True]
     assert (
-        "touched five customers: two blocks would have been holds, three stay for other reasons."
+        "touched five customers. Two would have been held, not blocked: one was genuine, the other really "
+        "was under attack. Three stay blocked."
+    ) in README
+    assert (
+        "touched five customers. Two blocks would have been holds: one customer was genuine, the other "
+        "really was under attack. Three stay blocked for other reasons."
+    ) in SUBMISSION
+    changed, worlds = total["with_an_action_changed"], total["worlds"]
+    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on;" in README
+    release = [
+        case["genuine"]
+        for world in counts["worlds"]
+        for case in world.get("cases", [])
+        if case["genuine"] and case["advice"] == "release, and ask for one more proof"
+    ]
+    assert len(release) == 2  # one customer in each of two worlds
+    assert (
+        "in two of these the advice was to release a genuine customer and ask for one more proof." in README
+    )
+    assert (
+        "In two of these worlds the advice was to release a genuine customer and ask for one more proof"
         in SUBMISSION
     )
-    changed, worlds = total["with_an_action_changed"], total["worlds"]
-    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on." in README
     assert (
         f"in {changed} of the {worlds} development worlds such a mistake changed what a case came to, "
         f"{total['cases_changed']} of {total['cases']} cases, {total['genuine_cases_changed']} of them of "
