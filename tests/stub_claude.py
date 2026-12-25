@@ -1,4 +1,5 @@
-"""A stand-in for the ``claude`` executable, run by tests/test_model_mode.py through ``IsolatedCli``.
+"""A stand-in for the ``claude`` executable, run by tests/test_model_mode.py and
+tests/test_investigator.py through ``IsolatedCli``.
 
 It reads its script from ``stub.json`` next to the configuration directory (the only place it can
 find through the cut-down environment), records what it was given in ``seen.jsonl`` there, and
@@ -39,6 +40,9 @@ seen = {
 with (home / "seen.jsonl").open("a", encoding="utf-8") as f:
     f.write(json.dumps(seen) + "\n")
 time.sleep(control.get("sleep", 0))
-for line in control.get("lines", []):
+lines = control.get("lines", [])
+if "replies" in control:  # another answer for each call, in order (tests/test_investigator.py)
+    lines = control["replies"][len((home / "seen.jsonl").read_text("utf-8").splitlines()) - 1]
+for line in lines:
     print(json.dumps(line))
 sys.exit(control.get("exit", 0))

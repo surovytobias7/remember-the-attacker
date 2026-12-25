@@ -45,10 +45,13 @@ from rta.memory.scrub import scrub
 # call's trace (the new datapack's id comes back in the answer).
 DATAPACK_TOOLS = frozenset(
     {
+        "artifact_get",
         "artifact_put",
         "context_search",
         "conversation_add_message",
         "conversation_create",
+        "conversation_get",
+        "conversation_list",
         "datapack_create",
         "datapack_describe",
         "knowledgebase_document_status",
@@ -74,8 +77,11 @@ SUPPORTED_TOOLS = DATAPACK_TOOLS
 # when no attempt of it left the gateway.
 REPEATABLE_TOOLS = frozenset(
     {
+        "artifact_get",
         "context_search",
         "conversation_add_message",
+        "conversation_get",
+        "conversation_list",
         "datapack_describe",
         "knowledgebase_search",
         "memory_get_all",
@@ -280,6 +286,54 @@ def _artifact_put(data: Mapping[str, Any]) -> dict[str, Any] | None:
     return {"artifact_id": artifact} if _name(artifact) else None
 
 
+def _artifact_get(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The stored file, as ``content_base64`` (spike test_08): a non-empty string. Meko sends files under
+    1 MB this way and answers a larger one with a local path, which is not read here."""
+    content = data.get("content_base64")
+    return {"content_base64": content} if _name(content) else None
+
+
+def _conversation_list(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"conversations": [row, ...], "has_more": bool}`` (spike test_07), each row with its ``id`` (a
+    non-empty string), its ``title`` and its ``agent_id`` (a string or null). A row also names the account's
+    user and quotes its first message: neither is kept."""
+    rows, more = data.get("conversations"), data.get("has_more", False)
+    if not isinstance(rows, list) or not isinstance(more, bool):
+        return None
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict) or not _name(row.get("id")):
+            return None
+        names = {key: row.get(key) for key in ("title", "agent_id")}
+        if not all(value is None or _unicode(value) for value in names.values()):
+            return None
+        kept.append({"id": row["id"], **names})
+    return {"conversations": kept, "has_more": more}
+
+
+def _conversation_get(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"messages": [turn, ...]}`` (spike test_07), each turn with its ``message_id`` (a non-empty string),
+    ``input``, ``output`` and ``reasoning`` (a string or null), ``plan`` (a list or null) and ``metadata``
+    (an object, its text, or null)."""
+    turns = data.get("messages")
+    if not isinstance(turns, list):
+        return None
+    kept: list[dict[str, Any]] = []
+    for turn in turns:
+        if not isinstance(turn, dict) or not _name(turn.get("message_id")):
+            return None
+        texts = {key: turn.get(key) for key in ("input", "output", "reasoning")}
+        plan, metadata = turn.get("plan"), turn.get("metadata")
+        if not all(value is None or _unicode(value) for value in texts.values()):
+            return None
+        if not (plan is None or isinstance(plan, list)) or not _plain(plan):
+            return None
+        if not (metadata is None or isinstance(metadata, dict | str)) or not _plain(metadata):
+            return None
+        kept.append({"message_id": turn["message_id"], **texts, "plan": plan, "metadata": metadata})
+    return {"messages": kept}
+
+
 def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:
     """Any JSON object: the gateway reads nothing from it."""
     return {}
@@ -423,10 +477,13 @@ def _rerank_as_score(rows: list[Any]) -> list[Any]:
 # The documented form of the answer of each tool the gateway calls, as a function that returns
 # the fields the gateway reads, or None when the answer is not in that form.
 REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
+    "artifact_get": _artifact_get,
     "artifact_put": _artifact_put,
     "context_search": _context_search,
     "conversation_add_message": _conversation_add_message,
     "conversation_create": _conversation_create,
+    "conversation_get": _conversation_get,
+    "conversation_list": _conversation_list,
     "datapack_create": _datapack_create,
     "datapack_describe": _datapack_describe,
     "knowledgebase_document_status": _knowledgebase_document_status,
