@@ -26,7 +26,7 @@ ROOT = Path(__file__).parents[1]
 COUNTED = json.loads((ROOT / "docs" / "results" / "second-detector.json").read_text("utf-8"))["kinds"][
     "normal"
 ]
-SEEDS = (105, 100, 104)  # the first tab's attack; another one, and a place lost in a search; none
+SEEDS = (105, 100, 104)  # the demo's main attack; another one, and a place lost in a search; none
 
 
 @pytest.fixture(scope="module")
@@ -93,9 +93,9 @@ def test_the_example_follows_the_rule(seed: int, meetings: dict[int, T.Meeting])
     assert example.campaign.campaign_id in fit
     if seed == 105:
         assert "W2-05" in fit
-        assert (example.campaign.campaign_id, example.is_first_tabs) == ("W2-05", True)
+        assert (example.campaign.campaign_id, example.is_the_demos) == ("W2-05", True)
     else:
-        assert (example.campaign.campaign_id, example.is_first_tabs) == (fit[0], False)
+        assert (example.campaign.campaign_id, example.is_the_demos) == (fit[0], False)
 
 
 def test_what_the_example_shows(meetings: dict[int, T.Meeting]) -> None:
@@ -271,13 +271,13 @@ def _press(at: Any, label: str) -> None:
 def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, 105)
     opened = _rendered(at)
-    assert at.tabs[1].label == T.TAB  # right after the first
+    assert at.tabs[0].label == T.TAB  # the page opens on it
     assert "Detector A is off" in _words(_tab(at))
     assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
 
     _press(at, T.START)
     text = _words(_tab(at))
-    assert "Detector B blocked the attack of the first tab with a pattern that it got from Meko" in text
+    assert "Detector B blocked the demo's main attack with a pattern that it got from Meko" in text
     assert "Never flagged" in text
     assert "Blocked 13 min before the cash-out" in text
     assert "Signature checked:** signed by A" in text
@@ -311,19 +311,19 @@ def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_the_rest_of_the_page_stays(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The first tab does not change with the second detector's, nor the other way round."""
+    """The tab with one attack does not change with the second detector's, nor the other way round."""
     at = _app(runs, monkeypatch, 105)
 
     def shown(tab: Any) -> list[str]:
         return [str(e.value) for e in tab.markdown]
 
-    first = shown(at.tabs[0])
+    first = shown(at.tabs[2])
     _press(at, T.START)
     second = shown(_tab(at))
-    assert shown(at.tabs[0]) == first
+    assert shown(at.tabs[2]) == first
     at.button(key="lesson-start").click().run()  # the lesson's what-if: this tab stays as it was
     assert not at.exception, [e.value for e in at.exception]
-    assert shown(at.tabs[0]) != first
+    assert shown(at.tabs[2]) != first
     assert shown(_tab(at)) == second
     at.selectbox(key="world").set_value(104).run()  # another world starts at the beginning
     assert not at.exception, [e.value for e in at.exception]

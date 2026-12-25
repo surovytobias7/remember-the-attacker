@@ -1,8 +1,8 @@
-"""The first thing the demo shows: one attack's result with and without memory, and why
+"""The top of the tab "One attack, step by step": the result with and without memory, and why
 (``rta.ui.verdict``), on development worlds 105 and 100 (rules agents, FakeMeko).
 
 The app tests check what is in sight before any scrolling: the result and the chart come before every
-control and fold, in both states of the first tab, and no internal name is among their words. They need
+control and fold, in both states of its tab, and no internal name is among their words. They need
 the ui extra and are skipped without it.
 """
 
@@ -157,20 +157,20 @@ def test_the_chart_comes_before_every_control_and_fold(
     seed: int, runs: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     at = _app(runs, monkeypatch, seed)
-    saved = _kinds(at.tabs[0])
+    saved = _kinds(at.tabs[2])
     chart = saved.index("plotly_chart")
-    results = [m.value for m in at.tabs[0].markdown[:2]]
+    results = [m.value for m in at.tabs[2].markdown[:2]]
     assert "Blocked" in results[1]
     assert all("evaluator's view" in r for r in results)  # marked where it stands, not only under the chart
     for kind in ("selectbox", "metric", "expander", "subheader", "table", "select_slider"):
         assert chart < saved.index(kind), kind
     assert "button" not in saved  # the one button is under the title, above the tabs
-    assert not any(e.proto.expanded for e in at.tabs[0].expander[:2])  # why this case, and the introduction
+    assert not any(e.proto.expanded for e in at.tabs[2].expander[:2])  # why this case, and the introduction
     # Without a confirmation the same things stand in the same places down to the picker.
     at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert all("evaluator's view" in m.value for m in at.tabs[0].markdown[:2])
-    whatif = _kinds(at.tabs[0])
+    assert all("evaluator's view" in m.value for m in at.tabs[2].markdown[:2])
+    whatif = _kinds(at.tabs[2])
     assert whatif[: whatif.index("selectbox")] == saved[: saved.index("selectbox")]
 
 
@@ -202,7 +202,7 @@ def test_the_chart_names_the_scores_where_memory_decided(runs: Path, monkeypatch
     at = _app(runs, monkeypatch, 105)
 
     def notes() -> list[str]:
-        layout = json.loads(at.tabs[0].get("plotly_chart")[0].proto.spec)["layout"]
+        layout = json.loads(at.tabs[2].get("plotly_chart")[0].proto.spec)["layout"]
         assert layout["yaxis"]["ticktext"] == ["0", "step-up from 50", "hold or block from 72", "100"]
         return [a["text"] for a in layout["annotations"]]
 
@@ -221,6 +221,6 @@ def test_the_chart_names_the_scores_where_memory_decided(runs: Path, monkeypatch
     box.select_index(next(i for i, title in enumerate(box.options) if title.startswith("W1-02"))).run()
     assert not at.exception, [e.value for e in at.exception]
     assert notes() == ["cash-out (evaluator's view)"]
-    top = "".join(m.value for m in at.tabs[0].markdown[:3])
+    top = "".join(m.value for m in at.tabs[2].markdown[:3])
     assert top.count("Never flagged") == 2
     assert "Blocked" not in top

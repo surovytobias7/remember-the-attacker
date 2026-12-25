@@ -51,8 +51,8 @@ jobs:
             tests/test_ui_guide.py tests/test_ui_meko.py tests/test_ui_learning.py \
             tests/test_ui_gaps.py tests/test_ui_showcase.py tests/test_ui_whatif.py \
             tests/test_ui_verdict.py tests/test_ui_lesson.py tests/test_ui_parts.py \
-            tests/test_ui_recorder.py tests/test_ui_two_detectors.py tests/test_eval_charts.py \
-            tests/test_investigator_ui.py | tee ui.log
+            tests/test_ui_recorder.py tests/test_ui_two_detectors.py tests/test_ui_two_banks.py \
+            tests/test_eval_charts.py tests/test_investigator_ui.py | tee ui.log
           ! grep -q SKIPPED ui.log
       - name: Command-line smoke test
         run: uv run rta config

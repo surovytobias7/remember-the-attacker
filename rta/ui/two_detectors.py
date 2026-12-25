@@ -12,8 +12,8 @@ up to wave 3.
 
 **The rule for the example** (:func:`pick`), written before the view was built. An attack counts if B blocks
 or holds it before the harm with a pattern of A in force, and neither of the other two does before the harm.
-The demo's own chosen example (the first tab) is taken if it is one of them, else the first such attack by its
-number, else none, and the page says so.
+The demo's own chosen example (the tab "One attack, step by step") is taken if it is one of them, else the
+first such attack by its number, else none, and the page says so.
 
 **The rule for the forgery** (:func:`target`). It has the steps of a genuine customer's own case: of the
 genuine customers whom B does not flag and whose case is long enough to be matched, the one with the highest
@@ -176,7 +176,7 @@ class Example:
     """The attack that B stopped with one of A's patterns (evaluator's view), and what it had from Meko."""
 
     campaign: D.Campaign
-    is_first_tabs: bool  # it is the attack of the first tab
+    is_the_demos: bool  # it is the attack of the tab "One attack, step by step"
     flag: D.Step  # B's first hold or block, with Meko
     without_meko: int  # the score of the same event without Meko
     no_patterns: int  # and on the same Meko without taking patterns
@@ -235,7 +235,7 @@ async def meet(base: D.Demo, show: D.Showcase | None) -> Meeting:
     followed = follows(pattern.steps, case)
     example = Example(
         campaign=campaign,
-        is_first_tabs=chosen == first,
+        is_the_demos=chosen == first,
         flag=flag,
         without_meko=_score(runs[S.WITHOUT], flag.event_id)[0],
         no_patterns=_score(runs[S.TODAY], flag.event_id)[0],
@@ -367,7 +367,7 @@ def met(meeting: Meeting) -> str:
             "them.** The count has such worlds too. World 105, in the sidebar, has an attack to see."
         )
     example = meeting.example
-    attack = "the attack of the first tab" if example.is_first_tabs else "an attack"
+    attack = "the demo's main attack" if example.is_the_demos else "an attack"
     return (
         f"**Detector B {DONE[example.flag.action].lower()} {attack} with a pattern that it got from Meko.** "
         "But others can write to Meko too. Would B believe any pattern?"
@@ -575,14 +575,14 @@ def chosen(meeting: Meeting | None) -> str:
     rule = (
         "**The rule.** An attack fits if detector B holds or blocks it before the harm with one of A's "
         "patterns, and does not without Meko, nor on the same Meko without taking patterns. The attack of "
-        "the first tab is shown if it fits, else the first one that does."
+        "the tab One attack, step by step is shown if it fits, else the first one that does."
     )
     if meeting is None:
         return rule
     if meeting.example is None:
         return f"{rule} On this world none fits."
     example = meeting.example
-    which = "is the attack of the first tab" if example.is_first_tabs else "is the first one on this world"
+    which = "is the demo's main attack" if example.is_the_demos else "is the first one on this world"
     same = (
         f"On the same Meko, but without taking A's patterns, its score at that step is {example.no_patterns}."
     )

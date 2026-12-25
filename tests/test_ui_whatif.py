@@ -408,7 +408,7 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
     assert next(iter(table["What happened, and why"])).startswith("**Lost.**")
     learned = next(t.value for t in at.table if "Confirmed by analyst" in t.value.columns)
     assert (learned["Confirmed by analyst"] == "yes").sum() == 2
-    assert at.tabs[2].caption[0].value == (
+    assert at.tabs[3].caption[0].value == (
         "What-if: on this tab, memory on is the replay without confirmed-2."
     )
 
@@ -433,7 +433,7 @@ def test_the_button_under_the_title_does_the_same(runs: Path, monkeypatch: pytes
     at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert "without confirmed-1" in at.warning[0].value
-    text = "".join(m.value for m in at.tabs[0].markdown)
+    text = "".join(m.value for m in at.tabs[2].markdown)
     assert text.count("Blocked only at the cash-out</div>") == 2
     assert "Blocked 59 min before the cash-out" not in text
     at.selectbox(key="world").set_value(105).run()  # another world starts with all of them
@@ -453,8 +453,8 @@ def test_every_tab_works_without_each_confirmation(
         at.run()
         assert not at.exception, [e.value for e in at.exception]
         assert not at.error
-        assert len(at.tabs) == 8
+        assert len(at.tabs) == 9
         assert "not a result" in at.warning[0].value
         assert all((c in at.warning[0].value) == (c in withheld) for c in CONFIRMATIONS)
-        assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[2:6]] == [True] * 4
-        assert at.tabs[1].caption[0].value == at.tabs[6].caption[0].value == W.STAYS_NOTE
+        assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[3:7]] == [True] * 4
+        assert at.tabs[0].caption[0].value == at.tabs[7].caption[0].value == W.STAYS_NOTE

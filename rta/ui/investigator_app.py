@@ -38,7 +38,7 @@ def get_decided(seed: int, _world: D.World) -> D.Demo:
 
 
 def investigator_tab(demo: D.Demo, why: Why) -> None:
-    """The tab. Only opening the alert needs ``demo``, the first tab's, for its events."""
+    """The tab. Only opening the alert needs ``demo``, the other tabs' replay, for its events."""
     st.fragment(_tab)(demo, why)
 
 
