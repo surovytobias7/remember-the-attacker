@@ -81,6 +81,7 @@ CSS = """
 .stTabs [role="tablist"] {gap: 0.7rem;}
 .stTabs [role="tab"] p {font-size: 0.82rem;}
 .st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+.st-key-banks-example {margin: -0.6rem 0;}
 .st-key-second-recalled {padding: 0.6rem 1rem;}
 .rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
 .rta-unseen {color: #666666;}

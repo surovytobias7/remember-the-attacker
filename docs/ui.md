@@ -66,7 +66,7 @@ which that option hides too. A direct `streamlit run` can show the pop-up.
 
 The page opens on a second detector that you start and try to deceive
 ([below](#why-meko-a-second-detector)). In the tab beside it you are the analyst of
-[two banks](#two-banks). Here you teach one detector: you confirm an attack and see what it does with it.
+[two banks](#two-banks). In the steps below you teach one detector: you confirm an attack and see what it does with it.
 Everything else in the demo is a replay to watch.
 
 1. Open the demo (world 105) and its tab **One attack, step by step**. The attack in the chart is W2-05:
@@ -174,14 +174,14 @@ in the same place; three clicks and well under a minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack. The picture shows Bank B's two
-   signed patterns, and the attack that Bank A's detector blocked on 9 November, in whose case both counted. Press
-   **Withdraw the mistake**.
+   signed patterns, and the attack that Bank A's detector blocked on 9 November, in whose case both counted after the
+   block. Press **Withdraw the mistake**.
 3. **It is withdrawn.** Both detectors reject the pattern from then on, also a copy that somebody plants again: they met
-   it in 32 and 33 case updates and counted it 0 times. One event of another genuine customer is allowed with score 0; if
-   the mistake stood, it would be a step-up with score 56. Press **Confirm bank A's attack**.
+   it in 32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
+   score 0; if the mistake stood, it would be a step-up with score 56. Press **Confirm Bank A's attack**.
 4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your confirmation
-   the score is 68 there, and the attack is blocked only at the harm. The picture is the whole lineage: who confirmed
-   what, derived from what, and what was withdrawn. The table under it gives the same from the trace.
+   the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that block: who
+   confirmed what, derived from what, and what was withdrawn. The table under it gives the same from the trace.
 
 **Real replays.** It is the story of `uv run rta exchange`, on development world 101 without reused identifiers, whatever
 world is open in the sidebar. Rules agents, FakeMeko, waves 1 and 2 only. Both choices are compared with a replay in

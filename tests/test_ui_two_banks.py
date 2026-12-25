@@ -45,6 +45,33 @@ def test_without_the_confirmation_the_attack_is_stopped_only_at_the_harm(told: T
     assert without.more.split(" score ")[0] == with_it.more.split(" score ")[0]
 
 
+def test_the_words_about_the_mistake_are_what_the_replay_shows(told: T.Told) -> None:
+    story = told.story
+    # The event with the largest difference is the wrongly confirmed customer's own, and the page says so.
+    most = max(story.changed, key=lambda c: c.with_it["score"] - c.without_it["score"])
+    assert most.account_id == story.wrong.account_id
+    assert T.mistake_sides(told)[0].more.startswith("the customer confirmed by mistake, ")
+    # Bank A's detector blocked its attack with no pattern; the wrong one counted later in that case.
+    assert story.earlier.lineage == ()
+    assert called(story.withdrawn) in map(called, story.lesson["derived_from"])
+    assert "The wrong pattern counted in that case too, after the block." in T.ran(told)
+
+
+def test_the_fold_says_what_speaks_against_the_example(told: T.Told) -> None:
+    said = " ".join(T.LIMITS)
+    assert "the first attack that a detector catches with a pattern of the other bank" in said
+    assert "one of the two parents" in said
+    assert len(told.story.lesson["derived_from"]) == 2
+    more = [COUNTED[kind]["total"]["exchange_against_alone"] for kind in ("no_reuse", "normal")]
+    gained, resets = (
+        sum(m["only_with_it"] for m in more),
+        sum(m["only_with_it_by_playbook"]["A5"] for m in more),
+    )
+    assert f"Of the {gained} attacks that only the exchange catches, {resets} are the help-desk reset" in said
+    assert "and so is this one" in said
+    assert told.story.stopped.campaign["playbook"] == "A5"
+
+
 def test_the_picture_is_the_signed_lineage(told: T.Told) -> None:
     """Every arrow of the last picture is a parent that a pattern names, and none of them is missing."""
     signed = {called(p): p for patterns in told.story.confirmations.values() for p in patterns}
@@ -85,7 +112,7 @@ def test_the_limits_are_the_committed_counts() -> None:
             *(t["genuine_flagged"][row] for t in totals for row in ("exchange", "alone"))
         ),
         "it is {} and {}".format(*(t["caught"]["plain_list"] for t in totals)),
-        f"Only {sum(t['fits_the_example'] for t in totals)} of the 240 returning attacks fit it, and"
+        f"Only {sum(t['fits_the_example'] for t in totals)} of the 240 returning attacks fit, and"
         f" {sum(t['fits_and_missed_alone'] for t in totals)} of them the detector misses alone",
     ):
         assert text in said, text
@@ -135,6 +162,7 @@ def test_the_way_through_the_tab(
     assert at.tabs[1].label == T.TAB  # beside the other story of a second detector
     opened = _words(_tab(at))
     assert "Two banks teach each other" in opened
+    assert "always development world 101, whatever the sidebar says" in opened
     assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
 
     _press(at, T.START)
@@ -179,15 +207,20 @@ def test_the_lesson_opens_the_tab_that_shows_its_result(
 ) -> None:
     """Its button is above the tabs, and the page opens on another one."""
     at = _app(runs, monkeypatch, 105)
-    assert _opens_on(at) == 0
+    assert _tabs(at).tab_container.default_tab_index == 0
+    before = _tabs(at).id
     at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert at.tabs[_opens_on(at)].label == "One attack, step by step"
+    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
+    # Only new tabs open on their default, and tabs are new when their identity is.
+    opened = _tabs(at).id
+    assert opened != before
     at.button(key="lesson-confirm").click().run()
-    assert at.tabs[_opens_on(at)].label == "One attack, step by step"
+    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
+    assert _tabs(at).id == opened  # the viewer stays in the tab that they are in
 
 
-def _opens_on(at: Any) -> int:
+def _tabs(at: Any) -> Any:
     def containers(block: Any) -> Any:
         for child in getattr(block, "children", {}).values():
             if getattr(child, "type", "") == "tab_container":
@@ -195,4 +228,4 @@ def _opens_on(at: Any) -> int:
             yield from containers(child)
 
     found = next(containers(at.main))
-    return found.proto.tab_container.default_tab_index
+    return found.proto

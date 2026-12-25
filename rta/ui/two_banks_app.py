@@ -43,9 +43,10 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
         with st.spinner("Both detectors replay the same world (rules agents, FakeMeko)…"):
             told = T.tell()
     act(step, told)
+    st.container(key="banks-example").caption(T.EXAMPLE)
     if told is None:
         st.markdown("\n".join(f"- {line}" for line in T.HOW))
-        st.caption(T.COUNTS)
+        st.caption(T.VIEW)
         return
     if step > 2:
         results(told, step, pill, colors)
@@ -59,7 +60,7 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     if step == 4:
         st.markdown(T.TRACE)
         st.table(T.trace_rows(told))
-    st.caption(T.COUNTS)
+    st.caption(T.VIEW)
     with st.expander("How this example was chosen, and what speaks against it"):
         st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
         st.caption("The rule, the count and what is not covered: docs/exchange.md. The same story in two"
@@ -124,7 +125,7 @@ def picture(boxes: list[T.Box], layout: Callable[..., Any]) -> Any:
         fig.add_annotation(
             x=-0.47, y=y, text=f"<b>{BANKS[name]}</b>", showarrow=False, xanchor="right", font={"size": 14}
         )
-    layout(fig, height=230)
+    layout(fig, height=205)
     fig.update_xaxes(visible=False, range=[-0.8, 3.45])
     fig.update_yaxes(visible=False, range=[-0.45, 1.45])
     return fig.update_layout(margin={"l": 0, "r": 0, "t": 0, "b": 0})

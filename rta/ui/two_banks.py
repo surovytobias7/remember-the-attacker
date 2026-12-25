@@ -27,13 +27,16 @@ from rta.detect.second import read
 
 TAB = "Two banks"
 START, WITHDRAW, CONFIRM, AGAIN = (
-    "Let both detectors run", "Withdraw the mistake", "Confirm bank A's attack", "Back to the start",
+    "Let both detectors run", "Withdraw the mistake", "Confirm Bank A's attack", "Back to the start",
 )  # fmt: skip
 RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
-COUNTS = (
-    f"One chosen example, not a result: always development world {S.SEED}, where attackers reuse no device or"
-    " payee. Rules agents, FakeMeko. Whose customer is genuine and when the harm is done is the evaluator's"
-    " view."
+EXAMPLE = (
+    f"**One chosen example, not a result:** always development world {S.SEED}, whatever the sidebar says."
+    " Rules agents, FakeMeko."
+)
+VIEW = (
+    "Attackers reuse no device or payee in this world. Who is a genuine customer and when the harm is done is"
+    " the evaluator's view."
 )
 
 
@@ -167,9 +170,9 @@ def ran(told: Told) -> str:
     story = told.story
     learner, teacher = BANKS[story.learner], BANKS[story.teacher]
     return (
-        f"**{learner}'s analyst made a mistake:** a genuine customer, confirmed as an attack. That pattern"
-        f" also counted when {teacher}'s detector blocked an attack on"
-        f" {_day(story.earlier.decision['ts'])}. Take it back."
+        f"**{learner}'s analyst made a mistake:** a genuine customer, confirmed as an attack. On"
+        f" {_day(story.earlier.decision['ts'])} {teacher}'s detector blocked an attack. The wrong pattern"
+        " counted in that case too, after the block. Take it back."
     )
 
 
@@ -201,9 +204,11 @@ class Side:
 
 
 def mistake_sides(told: Told) -> tuple[Side, Side]:
-    """The genuine customer's event on which the mistake would have made the largest difference."""
+    """The genuine customer's event on which the mistake would have made the largest difference. In the
+    example it is a later event of the customer who was confirmed by mistake."""
     most = max(told.story.changed, key=lambda c: c.with_it["score"] - c.without_it["score"])
-    whose = f"another genuine customer, {when(most.ts)}"
+    own = most.account_id == told.story.wrong.account_id
+    whose = f"{'the customer confirmed by mistake' if own else 'another genuine customer'}, {when(most.ts)}"
     return (
         Side("If the mistake stood", _scored(most.with_it), whose),
         Side("Withdrawn", _scored(most.without_it), "the same event"),
@@ -284,12 +289,18 @@ def picture_note(told: Told, step: int) -> str:
 
 
 LIMITS = (
-    "**The rule** for the example was written before the count (docs/exchange.md). Only 5 of the 240"
-    " returning attacks fit it, and 4 of them the detector misses alone.",
+    "**The rule:** the first attack that a detector catches with a pattern of the other bank, itself derived"
+    " from one of its own, and that it does not catch when the other bank teaches it nothing. The rule was"
+    " written before the count. Only 5 of the 240 returning attacks fit, and 4 of them the detector misses"
+    " alone.",
+    "**The example rests partly on the mistake:** the withdrawn pattern is one of the two parents of the"
+    " pattern that stops the attack.",
     f"**{BANKS['bank-a']} would have blocked the attack of 9 November alone.** The other bank's patterns"
     " counted only after its first alarm. In none of these 4 did they help to stop the earlier attack.",
     "**On all 20 worlds** the exchange catches 58 of 120 returning attacks where attackers reuse nothing,"
     " and each detector alone 46. In the normal worlds it is 99 and 96.",
+    "**It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk"
+    " reset, and so is this one.",
     "**It flags more genuine customers:** 53 against 51, and 54 against 51, of 2,680.",
     "**It need not be Meko.** With a plain list that both banks can read it is 59 and 100.",
 )
