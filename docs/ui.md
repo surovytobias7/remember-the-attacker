@@ -177,15 +177,16 @@ asks Meko. Three screens, each with one button that goes on:
    replay without Meko gives 68, and a block needs 72. Beside it stands what Meko's own portal shows for this decision.
    Press **Next: a forged pattern**.
 2. **The forgery.** We had planted an unsigned pattern with a genuine customer's steps. Meko returned it first, and
-   detector 3 rejected it. Press **Next: an attack it missed**.
-3. **The miss.** Detector 2 stays one point under the cutoff. Meko returned the right pattern first, but the case
-   showed only 3 of its steps in 2 channels. The block came 5 minutes after the harm.
+   detector 3 rejected it: nobody signed it. Press **Next: an attack it missed**.
+3. **The miss.** Detector 2 stays one point under the cutoff. The case showed only 3 steps in 2 channels of the pattern
+   that Meko returned first. The block, with that pattern, came 5 minutes after the harm.
 
 Each screen has the customer's events, the risk by channel, the score and the action, and every pattern that Meko
 returned with its memory id, its search score and what our code made of it. A fold gives the decision's whole record,
 and another one the whole run and what speaks against it. The line under the title says what the recording is: fixed
 rules, a synthetic bank on one development world (100), not a result, and all detectors in one process, one after the
-other.
+other. The sidebar adds that it is the variant of that world whose attackers reuse no device, payee or phone number, so
+it is not the world 100 of the picker. What only the evaluator knows is marked as in the rest of the demo.
 
 The numbers are read from the two committed files of that run,
 [`three-decisions.json`](results/three-decisions.json) and [`second-live.json`](results/second-live.json). A

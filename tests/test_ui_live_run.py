@@ -119,8 +119,29 @@ def test_what_a_screen_says_is_counted_from_the_files(shown: R.Recording) -> Non
         2, caught_by("this_run"), len(RUN["campaigns"]), caught_by("without_meko"), caught_by("no_rebuild"),
         flagged["this_run"], RUN["genuine_customers"], flagged["without_meko"],
     ]  # fmt: skip
-    assert "came back in 5 of 5 searches" in shown.limits[1]
-    assert "in 5 of 5 searches" in (P.DOCS / "live-second-detector.md").read_text("utf-8")
+    planted = RUN["planted"]
+    searches = planted["searches"] + 1  # and the last one, counted apart
+    came_back = planted["came_back"] + sum(row["planted"] for row in planted["last_search"])
+    assert numbers(shown.limits[1]) == [came_back, searches]
+    assert f"in {came_back} of {searches} searches" in (P.DOCS / "live-second-detector.md").read_text("utf-8")
+    assert [numbers(line) for line in shown.limits[2:]] == [[2], [], [2, 1], [], []]  # detectors' names only
+    assert {c["playbook"] for c in RUN["campaigns"] if c["this_run"]} == {"A5"}
+    assert "a help-desk reset" in shown.limits[2]
+    assert numbers(shown.world) == [100]
+
+
+def test_what_only_the_evaluator_knows_is_marked(shown: R.Recording) -> None:
+    """The label stands under "Evaluator's view" on every screen; elsewhere the words carry the mark."""
+    for d in shown.decisions.values():
+        for text in (
+            d.says,
+            d.evidence,
+            d.signals,
+            *(m.what for m in d.story),
+            *(a.verdict for a in d.answers),
+        ):
+            if re.search(r"genuine|harm|lockout|\blocked|first transfer|SIM swap|help-desk", text):
+                assert "evaluator's view" in text, text
 
 
 @pytest.mark.parametrize("step", R.STEPS)
@@ -184,7 +205,7 @@ def _live(at: Any) -> str:
         assert len(re.findall(once, text, re.IGNORECASE)) == 1, once
     assert "FakeMeko" not in text  # the stand-in has no part in this
     assert not at.sidebar.selectbox
-    assert "This recording is from world 100." in text
+    assert "This recording is from world 100, in a variant" in text
     return text
 
 

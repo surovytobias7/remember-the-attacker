@@ -1,10 +1,12 @@
 """Why Meko?, recorded on live Meko: three decisions of the run of 24 December 2026, without Streamlit.
 
-Everything comes from two committed files, docs/results/three-decisions.json (the run's own trace of these
+The numbers come from two committed files, docs/results/three-decisions.json (the run's own trace of these
 decisions, the simulated events and the evaluator's labels) and docs/results/second-live.json (the run's
-results). No number is written here: ``rta.eval.three_decisions.check`` refuses data that would make a
-sentence untrue, and ``tests/test_ui_live_run.py`` compares every number on the screen with the files.
-Nothing here calls Meko or a model. ``rta.ui.live_run_app`` lays it out.
+results). ``rta.eval.three_decisions.check`` refuses data under which a sentence of docs/three-decisions.md
+would be untrue, and ``tests/test_ui_live_run.py`` compares every number on the screens with the files. The
+limits without a number are those of docs/live-second-detector.md and docs/second-detector.md. What only the
+evaluator knows is marked as the evaluator's view, as everywhere in the demo. Nothing here calls Meko or a
+model. ``rta.ui.live_run_app`` lays it out.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from typing import Any
 
 from rta.detect.decision_record import from_trace
 from rta.detect.decision_record import render as record_text
+from rta.detect.walkthrough import PLAYBOOKS
 from rta.eval import three_decisions as P
 from rta.ui import data as D
 
@@ -37,16 +40,16 @@ WORDS = {
     "ev-01539": "the same request by chat",
     "ev-01542": "a second factor is set up on a new device",
     "ev-01545": "a new payee is added",
-    "ev-01546": "the first transfer, {amount}",
-    "ev-01407": "the customer asks support to reset the second login factor",
-    "ev-01409": "resets the password on a new device",
-    "ev-01411": "sets up a second factor",
-    "ev-01483": "adds a new payee",
-    "ev-01490": "sends {amount}",
+    "ev-01546": "a transfer of {amount}",
+    "ev-01407": "a call asks support to reset the second login factor",
+    "ev-01409": "the password is reset on a new device",
+    "ev-01411": "a second factor is set up",
+    "ev-01483": "a new payee is added",
+    "ev-01490": "a transfer of {amount}",
     "ev-01274": "a call from an unknown number asks support to change the phone number",
     "ev-01278": "the phone number is changed",
     "ev-01281": "the password is reset on a new device",
-    "ev-01285": "the email address is changed: the customer is locked out",
+    "ev-01285": "the email address is changed (evaluator's view: a lockout, the harm)",
     "ev-01286": "a new payee is added",
     "ev-01287": "a transfer of {amount}",
 }
@@ -130,7 +133,10 @@ def recording(data: Mapping[str, Any], run: Mapping[str, Any]) -> Recording:
             f"**Recorded on live Meko, {ran.day} {ran:%B %Y}. Not a result**: fixed rules, a "
             f"synthetic bank (development world {world}). The detectors ran in turn, in one process."
         ),
-        world=f"This recording is from world {world}.",
+        world=(
+            f"This recording is from world {world}, in a variant whose attackers reuse no device, payee or "
+            "phone number."
+        ),
         who=(
             f"**Detector 1** wrote the steps of {D.plural(confirmed, 'confirmed attack')} to Meko, signed, "
             "and stopped. **Detector 2** started with nothing learned. Then we planted a forged pattern, and "
@@ -161,7 +167,7 @@ def _catch(data: Mapping[str, Any], run: Mapping[str, Any], line: Mapping[str, A
             f"{caught['scores']['without_meko']}, and a block needs {x['decision_record']['cutoff']}."
         ),
         result=_result(x),
-        label=f"{_minutes(data, P.CATCH, harm)} minutes before the first transfer",
+        label=f"an attack, blocked {_minutes(data, P.CATCH, harm)} minutes before the first transfer",
         **_seen(data, line, CATCH, P.CATCH),
     )
 
@@ -173,8 +179,7 @@ def _forged(data: Mapping[str, Any], run: Mapping[str, Any], line: Mapping[str, 
         detector="Detector 3",
         says=(
             "**Meko returned our forged pattern first, and detector 3 rejected it: nobody signed it.** With "
-            f"our signature on it, this genuine customer would score {planted['score_if_signed']} and be "
-            "blocked (offline replay)."
+            f"our signature on it, the score would be {planted['score_if_signed']}: a block (offline replay)."
         ),
         result=_result(x),
         label="a genuine customer, asked for more proof and not blocked",
@@ -184,16 +189,18 @@ def _forged(data: Mapping[str, Any], run: Mapping[str, Any], line: Mapping[str, 
 
 def _miss(data: Mapping[str, Any], run: Mapping[str, Any], line: Mapping[str, Any]) -> Decision:
     x, late = line[P.MISS], line[P.LATE]
-    right = next(m for m in x["memories_used"] if m["pack"] == "patterns")  # P.check: the right one is first
+    # P.check: it is the pattern that counts at the late block.
+    first = next(m for m in x["memories_used"] if m["pack"] == "patterns")
     short = x["decision_record"]["cutoff"] - x["score"]
     return Decision(
         step=MISS,
         detector="Detector 2",
         says=(
-            f"**Detector 2 missed this attack by {D.plural(short, 'point')}.** Meko returned the right "
-            f"pattern first, but the case showed only {right['matched_steps']} of its steps in "
-            f"{right['matched_channels']} channels. Our code asks for {P.MIN_STEPS} in {P.MIN_CHANNELS}. The "
-            f"block, at {late['score']}, came {_minutes(data, P.HARM, P.LATE)} minutes after the harm."
+            f"**Detector 2 missed an attack by {D.plural(short, 'point')}.** The case showed only "
+            f"{first['matched_steps']} steps in {first['matched_channels']} channels of the pattern that "
+            f"Meko returned first; our code asks for {P.MIN_STEPS} in {P.MIN_CHANNELS}. That pattern "
+            f"brought a block at {late['score']}, {_minutes(data, P.HARM, P.LATE)} minutes after the harm "
+            "(evaluator's view)."
         ),
         result=_result(x),
         label=f"an attack, {_minutes(data, P.MISS, P.HARM)} minutes before the customer is locked out",
@@ -253,21 +260,25 @@ def _limits(run: Mapping[str, Any]) -> tuple[str, ...]:
     rows: Sequence[Mapping[str, Any]] = run["campaigns"]
     caught = {k: sum(c[k] is not None for c in rows) for k in ("this_run", "without_meko", "no_rebuild")}
     flagged, planted = run["genuine_flagged"], run["planted"]
+    (kind,) = {PLAYBOOKS[c["playbook"]] for c in rows if c["this_run"] is not None}
     # The last search, with a place for all patterns, is counted apart from the others.
     searches = planted["searches"] + 1
     back = planted["came_back"] + sum(m["planted"] for m in planted["last_search"])
     return (
-        f"**The whole run.** Detector 2 caught {caught['this_run']} of {len(rows)} returning attacks before "
-        f"the harm. Offline it catches {caught['without_meko']} without Meko, and {caught['no_rebuild']} "
-        f"with Meko but without the signed patterns. It flagged {flagged['this_run']} of "
-        f"{run['genuine_customers']} genuine customers; without Meko it flags {flagged['without_meko']}.",
+        f"**The whole run, as the evaluator counts it.** Detector 2 caught {caught['this_run']} of "
+        f"{len(rows)} returning attacks before the harm. Offline it catches {caught['without_meko']} without "
+        f"Meko, and {caught['no_rebuild']} with Meko but without the signed patterns. It flagged "
+        f"{flagged['this_run']} of {run['genuine_customers']} genuine customers; counted offline, "
+        f"{flagged['without_meko']} without Meko.",
         f"**The forgery** came back in {back} of {searches} searches and was rejected each time.",
+        f"**All the catches are one kind of attack,** a {kind}. The attackers of this world reuse no "
+        "device, payee or phone number, and detector 2 never gets those of confirmed attacks.",
         "**It is one development world.** We knew its offline counts before the run, and we chose these "
         "three decisions after it.",
         "**One process.** Detector 2 got no memory of detector 1 but through Meko; two computers were not "
         "tried.",
-        "**It need not be Meko.** What helps is a store that both detectors can read. In our count on 20 "
-        "development worlds, not on live Meko, a plain shared list did as well.",
+        "**It need not be Meko.** What helps is a store that both detectors can read. In our offline "
+        "count over the development worlds, a plain shared list did as well.",
         "**A signature says only that a holder of the key wrote the pattern.** Our detectors share one key. "
         "Somebody who can write to the account can still delete the patterns, overwrite them, or crowd them "
         "out of the search.",
