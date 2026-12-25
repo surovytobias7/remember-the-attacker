@@ -18,6 +18,9 @@ from rta.ui import data as D
 from rta.ui import investigator as I
 
 try:
+    # st.table imports pandas when it draws. A click just then starts a second run of the page beside that
+    # import, and its charts would find half a pandas. So it is imported before anything is drawn.
+    import pandas  # noqa: F401
     import streamlit as st
 except ModuleNotFoundError:  # the ui extra is missing: the module imports, but cannot run
     st = None  # type: ignore[assignment]
