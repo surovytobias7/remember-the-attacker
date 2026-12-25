@@ -28,6 +28,8 @@ caught 75.** It caught them earlier too, and flagged about the same share of gen
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
+τ is the score from which an arm holds or blocks. [The arms](#the-arms-what-is-compared) are explained below.
+
 **All 120 runs of the study (six arms on the reported worlds 3-22) used FakeMeko, the in-process
 stand-in for Meko; none used live Meko.** Every number in this section is from
 [`docs/results.md`](results.md), the full report, unless it links elsewhere.
@@ -91,7 +93,10 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
 - **Limits.** The worlds are synthetic, from one generator. Genuine customers there never use an attacker's
   account, device, number or server, so an exact match with a confirmed attack raises no false alarm, and the
   equal 4.7% in the table rests partly on this. In a real bank it can raise one: a mule account also gets
-  genuine payments, and many people share one VPN exit ([the synthetic world](world.md#oracle-check)). The
+  genuine payments, and many people share one VPN exit ([the synthetic world](world.md#oracle-check)). In
+  [a stress test](shared-identifier-stress.md) on development worlds, with rules agents on FakeMeko, about 5% of the
+  genuine customers used such an identifier once. Memory's false alarms rose from 102 to 170 of 2,680, beyond the
+  study's margin of 1 percentage point; without memory they rose from 93 to 99. The
   pooled false-alarm rates are under the 5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds.
 
 ### What ran on live Meko
@@ -108,6 +113,9 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   quiet and open no case; of the case updates, where the agents are asked, 483 of 498 did (97.0%). The model
   was asked afresh in each run. With its answers held, live Meko's evidence changes no action, so the
   differences are the model's and not Meko's.
+- **The points for recalled memories changed one action in 446 case updates, and that one was a mistake:** a genuine
+  customer was blocked who would have been asked for more proof. The new attacks (wave 3) are left out of this count
+  ([how often the memories decided](live-evidence.md#how-often-the-memories-decided)).
 - **Live Meko almost never returned another case's signal that holds every word of the question:** for 1 of
   89 such questions, FakeMeko for 98 of 98. On live Meko, patterns that hold every word also had a lower
   median score than the others. In these two worlds no action depended on it. A
@@ -120,8 +128,9 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   result:**
   - [Two detectors](live-second-detector.md#the-live-result) that share only two Meko datapacks and a signing key. The
     second one started empty and caught 3 of 6 returning attackers; on FakeMeko 3, offline without Meko 0, and with
-    Meko but without the signed patterns 1. A pattern planted without a signature came back in 5 of 5 searches and was
-    rejected each time.
+    Meko but without the signed patterns 1. All three are help-desk resets. A pattern planted without a signature came
+    back in 5 of 5 searches and was rejected each time, by a third detector. The three ran one after the other in one
+    process.
   - [The live showcase](live-showcase.md#the-live-result): 233 decision turns with their case files, six playbooks and
     three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Of the 88 searches behind its
     retrieval gaps, 55 were not found in Meko's search log.
@@ -167,9 +176,13 @@ On the 20 development worlds, on FakeMeko, a second detector starts empty after 
 
 Nearly all that the patterns add is one attack, the help-desk reset, and a plain shared list would do as well. Claude
 agents are counted at the study's cutoffs, 88 without Meko and 89 with it; at 89 for both, the detector without Meko
-catches 30 instead of 36, and 1 instead of 7. With Claude agents at cutoffs of 72 and 80, where many more genuine
-customers are flagged, the patterns add one attack or none. The rules agents are counted at their own cutoff, 72. The rule for the Claude count was committed before its code and its run. Neither count is a study
+catches 30 instead of 36, and 1 instead of 7. With Claude agents at cutoffs of 72 and 80, where about 5 and 4 times
+as many genuine customers are flagged, the patterns add one attack or none. The rules agents are counted at their own cutoff, 72. The rule for the Claude count was committed before its code and its run. Neither count is a study
 result ([Claude agents](second-detector-model.md), [rules agents](second-detector.md)).
+
+The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
+PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and both together
+[105](shared-identifiers.md). Where no identifier is reused, the table adds nothing. This is not a study result either.
 
 ## One decision in one minute
 
