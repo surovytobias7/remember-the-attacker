@@ -74,7 +74,7 @@ def second_tab(
     elif forged is not None:
         forgery(forged, pill, colors)
     if step != 2 or meeting is None or meeting.example is None:  # else under the chart, where there is room
-        st.caption(T.COUNTS)
+        st.caption(T.BESIDE_A_LIST)
     folds(meeting)
 
 
@@ -132,7 +132,7 @@ def meet(
     left.plotly_chart(
         chart(meeting, example), width="stretch", config={"displaylogo": False}, key="second-chart"
     )
-    left.caption(T.COUNTS)
+    left.caption(T.BESIDE_A_LIST)
     shown = sum(s.followed for s in example.steps)
     steps = "".join(
         f'<div class="{"" if seen else "rta-unseen"}">{"✓" if seen else "○"} {line}</div>'
@@ -186,6 +186,7 @@ def forgery(forged: T.Forged, pill: Pill, colors: Colors) -> None:
 def folds(meeting: T.Meeting | None) -> None:
     with st.expander("How this example was chosen, and what speaks against it"):
         st.markdown(T.chosen(meeting))
+        st.markdown(T.COUNTS)
         st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
         st.caption(
             "The count and its rule: docs/second-detector.md. How a pattern is signed: docs/shared-memory.md."

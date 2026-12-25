@@ -1,4 +1,4 @@
-# An investigator that answers from Meko alone
+# An investigator that answers from the shared memory
 
 **Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows only the
 question chooses what to look up in the detectors' shared memory, and answers with the ids it relied on. Code
