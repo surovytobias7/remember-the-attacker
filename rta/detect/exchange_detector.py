@@ -89,29 +89,14 @@ class ExchangeMemory(SharedMemory):
             return
         for ref in list(self.unpublished):
             await self._publish(ref)
-        texts = await self._texts()
+        texts = await texts_of(self.gateways["decider"])
         self.listings += 1
         self.unread += texts is None
         self._read_at = None if texts is None else t
         before = len(self.exchange.withdrawn)
-        self.exchange.read(texts)
+        self.exchange.read(None if texts is None else texts.values())
         if len(self.exchange.withdrawn) > before:
             self._forget()
-
-    async def _texts(self) -> list[str] | None:
-        """Every text of the patterns datapack, or None. Pages that change while they are read can hide a
-        memory, so a listing of several pages counts only if the next one is the same."""
-        try:
-            first = again = await self.gateways["decider"].list_memories("patterns")
-            if first is not None and first.pages > 1:
-                again = await self.gateways["decider"].list_memories("patterns")
-        except MekoError:
-            return None
-        if first is None or again is None or set(first.memories) != set(again.memories):
-            return None
-        return (
-            [m.text for m in again.memories] if len({m.id for m in again.memories}) == again.total else None
-        )
 
     def _forget(self) -> None:
         """The exact identifiers of the confirmations that still stand."""
@@ -211,6 +196,21 @@ class ExchangeMemory(SharedMemory):
         if names := turn_input.get("pattern_ids"):
             metadata = {**(metadata or {}), "lineage": [self.exchange.explain(name) for name in names]}
         return await super().log_turn(seed, turn_input, output, reasoning, metadata)
+
+
+async def texts_of(gateway: MemoryGateway) -> dict[str, str] | None:
+    """Every text of the patterns datapack by its memory id, or None. Pages that change while they are
+    read can hide a memory, so a listing of several pages counts only if the next one is the same."""
+    try:
+        first = again = await gateway.list_memories("patterns")
+        if first is not None and first.pages > 1:
+            again = await gateway.list_memories("patterns")
+    except MekoError:
+        return None
+    if first is None or again is None or set(first.memories) != set(again.memories):
+        return None
+    texts = {m.id: m.text for m in again.memories}
+    return texts if len(texts) == again.total else None
 
 
 def exchange_memory(

@@ -17,7 +17,7 @@ from rta.detect import decision_record, exchange_record
 from rta.detect import exchange_process as process
 from rta.detect import exchange_story as story
 from rta.detect.decision_record import NotADecision, open_records, read_turn
-from rta.detect.exchange import Exchange, new_key
+from rta.detect.exchange import UNKNOWN_SIGNER, UNREAD, Exchange, new_key
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, replay
 from rta.detect.exchange_detector import exchange_memory
 from rta.detect.exchange_record import MAX_CHARS, encode, fit, part, read_part, render
@@ -261,6 +261,10 @@ def test_a_turn_says_when_the_withdrawals_could_not_be_read(world: World, wrong:
     unread = [s for s in said if s is not None and not s["withdrawals_read"]]
     assert unread
     assert all("could not be read, so no pattern recalled from Meko counts" in render(s) for s in unread)
+
+
+def test_the_exchange_s_reasons_have_words() -> None:
+    assert {UNKNOWN_SIGNER, UNREAD} <= set(decision_record.REASONS["patterns"])
 
 
 def test_a_part_that_cannot_be_made_costs_no_decision_and_no_turn(

@@ -103,8 +103,8 @@ the configuration frozen at the freeze" (protocol, "How many worlds run live").
 ## In the pipeline: explanation only
 
 `replay_world(..., playbooks=True)` and `run_world(..., playbooks=True)` turn the explanation on.
-The default is off, and no arm, harness, pilot, stress or poisoning run turns it on. Only the demo
-does ([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md). With it on:
+The default is off, and no arm, harness, pilot, stress or poisoning run turns it on. The demo
+does ([`docs/ui.md`](ui.md)), and so did the [live showcase](live-showcase.md). With it on:
 
 - With memory `patterns`, the playbooks are first uploaded to the run's FakeMeko through the
   decider's gateway (six uploads and six status polls per run). The live showcase uploads them to live
@@ -152,8 +152,8 @@ analyst feed confirms an attack and code has built the confirmed pattern, code a
 Markdown card and uploads it to the same knowledge base ([`rta/detect/pattern_cards.py`](../rta/detect/pattern_cards.py)).
 A later case update that counts the pattern names its card in the trace line and in the decision
 turn. It is opt-in (`replay_world(..., pattern_cards=True)`; not together with the
-[shared patterns](shared-memory.md)), off in every arm, and only the demo
-turns it on, and the [live showcase](live-showcase.md), which ran on 24 December 2026: three cards were
+[shared patterns](shared-memory.md)), off in every arm. The demo
+turns it on, and so did the [live showcase](live-showcase.md), which ran on 24 December 2026: three cards were
 indexed on live Meko ([the result](live-showcase.md#the-live-result)).
 
 **What is on a card.** Its title names the pattern, and its first line names the analyst's feed item

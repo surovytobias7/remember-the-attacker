@@ -1,4 +1,4 @@
-"""The three recorded sessions: they still pass the check, the lookups still bring the same, and our reading
+"""The four recorded sessions: they still pass the check, the lookups still bring the same, and our reading
 of the answers rests on facts of the replay. No model is called."""
 
 import asyncio
@@ -10,18 +10,28 @@ from pathlib import Path
 import pytest
 
 from rta.detect import model_pin, second
-from rta.investigate import agent, recorded, world
+from rta.detect.exchange_count import ALONE
+from rta.detect.exchange_count import replay as replay_exchange
+from rta.investigate import agent, recorded, two_banks, world
 from rta.investigate.lookups import Desk
 from rta.investigate.session import NotASession, as_text
 from rta.ui import investigator as I
+from tests.test_investigator_exchange import masked
 
 PAGE = Path(__file__).parents[1] / "docs" / "investigator.md"
 SESSIONS = recorded.recorded()
 
 
 @pytest.fixture(scope="module")
-def memory():
-    return asyncio.run(world.build())
+def memories():
+    one, two = asyncio.run(world.build()), asyncio.run(two_banks.build())
+    return {1: one, 2: one, 3: one, two_banks.NUMBER: two}
+
+
+@pytest.fixture(scope="module")
+def banks():
+    """The world of question 4."""
+    return second.read(second.NO_REUSE, 101)
 
 
 @pytest.fixture(scope="module")
@@ -32,13 +42,13 @@ def replay():
 def test_each_question_has_one_answered_session():
     files = sorted(p.name for p in recorded.FOLDER.iterdir())
     assert files == [f"{s['session']}.json" for s in SESSIONS.values()]
-    assert list(SESSIONS) == [1, 2, 3] == list(recorded.READING)
+    assert list(SESSIONS) == [1, 2, 3, 4] == list(recorded.READING) == sorted(I.ORDER)
     assert all(s["outcome"] == "answered" for s in SESSIONS.values())
 
 
 @pytest.mark.parametrize("number", SESSIONS)
-def test_the_prompt_the_schema_and_the_model_are_the_ones_of_the_code(number, memory):
-    session = SESSIONS[number]
+def test_the_prompt_the_schema_and_the_model_are_the_ones_of_the_code(number, memories):
+    session, memory = SESSIONS[number], memories[number]
     pin = model_pin.load()
     assert {k: session["model"][k] for k in agent.hashes(pin)} == agent.hashes(pin)
     assert (session["model"]["model"], session["model"]["cli_version"]) == (agent.MODEL, pin["cli_version"])
@@ -48,15 +58,18 @@ def test_the_prompt_the_schema_and_the_model_are_the_ones_of_the_code(number, me
 
 
 @pytest.mark.parametrize("number", SESSIONS)
-def test_the_same_lookups_still_bring_the_same(number, memory):
+def test_the_same_lookups_still_bring_the_same(number, memories):
     session = SESSIONS[number]
-    desk = Desk(memory, session["session"])
+    desk = Desk(memories[number], session["session"])
     for lookup in session["lookups"]:
         asyncio.run(desk.look_up(lookup["tool"], lookup["argument"], lookup["note"]))
-    now = json.loads(json.dumps(desk.lookups))
-    assert [{**lookup, "seconds": 0} for lookup in now] == [
-        {**lookup, "seconds": 0} for lookup in session["lookups"]
-    ]
+    then, now = (
+        [{**lookup, "seconds": 0} for lookup in json.loads(json.dumps(lookups))]
+        for lookups in (session["lookups"], desk.lookups)
+    )
+    if number == two_banks.NUMBER:  # each bank makes new keys, so what is made from them differs
+        then, now = masked(then), masked(now)
+    assert now == then
 
 
 # ----- our reading -----------------------------------------------------------------------------------------
@@ -158,6 +171,45 @@ def test_reading_3_the_step_up(replay):
     assert "PB-AITM/Step-up" in session["answer"]["claims"][5]["ids"]
 
 
+def test_reading_4_the_two_banks(banks, memories):
+    session, text = SESSIONS[4], _decision(SESSIONS[4])
+    said = [claim["text"] for claim in session["answer"]["claims"]]
+    call, chat, factor, block, transfer = _events(
+        banks, "ev-01112", "ev-01120", "ev-01126", "ev-01131", "ev-01132"
+    )
+    assert (call["payload"]["medium"], chat["payload"]["medium"]) == ("phone", "chat")
+    assert chat["payload"]["caller_number_hash"] is None
+    assert "support contacts from an unregistered number (ev-01112, ev-01120)" in said[1]
+    assert (factor["event_type"], "credential change" in said[1]) == ("mfa_enroll", True)
+    (attack,) = [c for c in banks.truth.campaigns if block["event_id"] in c["event_ids"]]
+    assert attack["completion"]["event_id"] == transfer["event_id"]
+    assert transfer["event_type"] == "instant_transfer"
+    assert 2.5 <= _minutes(block, transfer) < 2.6
+    # Its own sum: the turn's formula without its last factor, and the detector without the other bank.
+    assert "without the pattern the score would be about 68" in said[4]
+    assert "100 x (1 - 0.48 x 0.90 x 0.73 x 0.9^4), rounded down, is 79" in text
+    assert int(100 * (1 - 0.48 * 0.90 * 0.73)) == 68 < 72
+    alone = asyncio.run(replay_exchange(banks, ALONE)).decisions
+    (without,) = [d for d in alone if d["event_id"] == block["event_id"]]
+    assert (without["score"], without["action"]) == (68, "step_up")
+    # The lesson rests on a real attack that Bank A's analyst confirmed, as the decision says.
+    assert "signed by bank-a for its analyst's confirmed-1 of 2026-11-10T17:49:34Z" in text
+    (source,) = [c for c in banks.truth.campaigns if c["confirmed_at"] == "2026-11-10T17:49:34Z"]
+    assert source["analyst_confirmed"]
+    assert "Ask whether bank-a still stands by it" in said[5]
+    # Two memories hold the withdrawn pattern: its signer's and a copy that no bank wrote.
+    withdrawn = [i for i in session["answer"]["claims"][3]["ids"] if len(i) == 36]
+    assert len(withdrawn) == 2
+    assert all(
+        f"memory {i} in the patterns datapack, search score 0.964: withdrawn" in text for i in withdrawn
+    )
+    assert "cop" not in " ".join(said)
+    rows = memories[4].transport.memories[str(memories[4].datapacks.patterns)].values()
+    assert sum(row.agent_id != "rta-decider" for row in rows) == 1
+    assert [lookup["tool"] for lookup in session["lookups"]] == ["open_decision"]
+    assert "case file" not in session["answer"]["not_found"]
+
+
 # ----- what the tab shows -----------------------------------------------------------------------------------
 
 
@@ -174,6 +226,29 @@ def test_the_tab_ticks_only_what_code_verified():
         "3 pattern cards, not signed · ✓ 2 playbook sections, our own text",
         "✓ 5 playbook sections, our own text",
     ]
+    assert came[4] == ["1 decision, not signed"]
+
+
+def test_a_long_finding_is_a_list_of_sentences_and_says_the_same():
+    assert not any(I.long_findings(SESSIONS[n]) for n in (1, 2, 3))
+    assert I.returned(SESSIONS[4]) == []
+    (found,) = I.long_findings(SESSIONS[4])
+    assert (found.n, found.what, found.id) == (1, "decision", "ev-01131")
+    assert found.lines[0] == ("read from a turn in a conversation that names the decider as its agent.", ())
+    head, listed = found.lines[3]
+    assert head.startswith("The patterns that it names, by the banks' public keys")
+    assert [part.partition(":")[0].partition(",")[0] for part in listed] == [
+        "bank-a/a-1/pattern-1", "bank-b/b-1/pattern-1", "bank-b/b-1/pattern-2",
+    ]  # fmt: skip
+    # Nothing is left out or added but the ends of the long ids.
+    check = SESSIONS[4]["lookups"][0]["items"][0]["code_check"]
+    shown = " ".join(" ".join([line, *parts]) for line, parts in found.lines)
+    for i in re.findall(r"[0-9a-f]{8}-[0-9a-f-]{27}", check):
+        check = check.replace(i, f"{i[:8]}…")
+    assert re.findall(r"[\w/-]+", shown) == re.findall(r"[\w/-]+", check)
+    assert max(len(part) for line, parts in found.lines for part in (line, *parts)) < 260
+    bad = I.Finding(1, "<b>", "<i>", (("<script>", ("<script>",)),))
+    assert "<script" not in I.finding_html(bad)
 
 
 def test_the_tab_marks_each_statement_as_the_check_does():

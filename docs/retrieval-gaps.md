@@ -6,8 +6,8 @@ what was searched, which patterns came back, why code accepted none of them and 
 gap. When the analyst later confirms an attack, code checks every open gap against the new pattern.
 
 It is an opt-in explanation ([`rta/detect/retrieval_gaps.py`](../rta/detect/retrieval_gaps.py),
-`replay_world(..., retrieval_gaps=True)`), off in every arm. Only the demo turns it on, in the
-[Meko context tab](ui.md), and the [live showcase](live-showcase.md), which ran on live Meko on
+`replay_world(..., retrieval_gaps=True)`), off in every arm. The demo turns it on, in the
+[Meko context tab](ui.md), and so did the [live showcase](live-showcase.md), which ran on live Meko on
 24 December 2026. Meko logged all 88 searches behind its gaps, but the run looked before they showed up: it
 found an earlier search with the same words for 33 and none for 55
 ([what that means](live-showcase.md#the-live-result)).

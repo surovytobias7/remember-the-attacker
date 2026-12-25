@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import subprocess
+import sys
 from html import escape
 from pathlib import Path
 
@@ -37,13 +39,16 @@ def _words(tab) -> str:
 def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
     monkeypatch.setattr(agent, "open_client", lambda: pytest.fail("the demo calls no model"))
     at = _app(runs, monkeypatch, 105)
-    for number, session in recorded.recorded().items():
-        if number > 1:
+    sessions = recorded.recorded()
+    assert at.segmented_control(key="ask-question").value == I.ORDER[0] == 4  # the story of the two banks
+    for number in I.ORDER:
+        session = sessions[number]
+        if number != I.ORDER[0]:
             at.segmented_control(key="ask-question").set_value(number).run()
         shown = _words(_tab(at))
         assert I.plain_markdown(session["question"]["text"]) in shown
         assert "A recorded session, not a live one." in shown
-        assert "FakeMeko, development world 105. No model runs here." in shown
+        assert f"FakeMeko, development world {session['memory']['world']}. No model runs here." in shown
         for claim in session["answer"]["claims"]:
             assert escape(I._plain(claim["text"])) in shown
         for lookup in session["lookups"]:
@@ -53,6 +58,8 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         for name, text in recorded.READING[number].items():
             assert f"**{name}.** {text}" in shown
 
+        if number == 4:
+            continue  # its switch opens the turn itself: the next test
         # The switch opens the decision that the investigator read, with the memories that it recalled.
         event = session["question"]["event_id"]
         at.toggle(key="ask-alert").set_value(True).run()
@@ -70,6 +77,20 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         at.toggle(key="ask-alert").set_value(False).run()
 
 
+def test_the_session_of_the_two_banks_shows_the_turn_that_it_read(runs, monkeypatch):
+    session = recorded.recorded()[4]
+    (item,) = session["lookups"][0]["items"]
+    at = _app(runs, monkeypatch, 100)  # it is about no world of the demo, so it is the same on each
+    shown = _words(_tab(at))
+    assert "two banks' detectors, each with a key of its own, share" in shown
+    assert "<li>Its text agrees with its data.</li>" in shown
+    assert "<ul><li>bank-a/a-1/pattern-1: nobody has withdrawn it</li>" in shown
+    at.toggle(key="ask-turn").set_value(True).run()
+    tab = _tab(at)
+    assert tab.toggle[0].label == "Open the decision at ev-01131, as the detector of bank-b logged it"
+    assert tab.code[0].value == item["found"]["text"]
+
+
 def _search_score(case: str, memory_id: str) -> str:
     (score,) = re.findall(rf"memory {memory_id} in the patterns datapack, search score (\d\.\d+)", case)
     return score
@@ -77,7 +98,9 @@ def _search_score(case: str, memory_id: str) -> str:
 
 def test_the_opened_decision_recalled_what_the_session_says(runs):
     decided = I.as_decided(D.load_demo(runs, 105).world, asyncio.run(world.build()))
-    for session in recorded.recorded().values():
+    for number, session in recorded.recorded().items():
+        if number == 4:
+            continue  # no world of the demo
         text = session["lookups"][0]["items"][0]["found"]["text"]
         view = I.why(decided, session["question"]["event_id"])
         line = r"^- (ACCEPTED|rejected): .*?memory (\S+) in the (\w+) datapack, search score (\d\.\d+)"
@@ -99,9 +122,11 @@ def test_the_opened_decision_recalled_what_the_session_says(runs):
 
 
 def test_on_another_world_the_tab_links_to_the_sessions_world(runs, monkeypatch):
-    tab = _tab(_app(runs, monkeypatch, 100))
+    at = _app(runs, monkeypatch, 100)
+    at.segmented_control(key="ask-question").set_value(1).run()
+    tab = _tab(at)
     assert not tab.toggle
-    assert "[open that world](?world=105)" in _words(tab)
+    assert "[open that world](?world=105&tab=Ask%20why)" in _words(tab)
 
 
 def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_path):
@@ -111,3 +136,11 @@ def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_pa
     assert "cannot be shown" in _tab(at).error[0].value
     assert D.DEFAULT_SEED == 105
     assert len(at.tabs[0].markdown) > 2
+
+
+def test_pandas_is_there_before_the_page_draws():
+    """Streamlit imports it at the first table. A click just then starts a second run beside the import, whose
+    charts fail on half a pandas. The race itself needs a browser."""
+    pytest.importorskip("streamlit")
+    found = "import sys, rta.ui.investigator_app; sys.exit('pandas' not in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", found], check=False).returncode == 0  # noqa: S603

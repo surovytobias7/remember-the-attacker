@@ -75,6 +75,8 @@ class Memory:
     questions: Mapping[int, Question]
     about: Mapping[str, Any]  # what a session says of the memory
     decided: RunResult | None = field(default=None, repr=False)  # detector 2's run, for the demo alone
+    # The banks' public keys by name, if each detector signs with a key of its own (rta.investigate.signers).
+    trust: Mapping[str, str] | None = None
 
 
 async def _detector(
