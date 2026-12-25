@@ -1,0 +1,410 @@
+{
+  "record": "rta-investigation/1",
+  "session": "ask-1-20261225T033949Z",
+  "started": "2026-12-25T03:39:49Z",
+  "seconds": 15.7,
+  "question": {
+    "number": 1,
+    "text": "Why was this customer blocked, and who taught us that? The alert is event ev-00870.",
+    "event_id": "ev-00870"
+  },
+  "memory": {
+    "meko": "fake",
+    "world": 105,
+    "detectors": [
+      "detector-1",
+      "detector-2"
+    ],
+    "agents": "rules",
+    "decision_turns": 162
+  },
+  "lookups": [
+    {
+      "n": 1,
+      "note": "I need the logged decision for ev-00870 to see the score, the action and the recalled memories.",
+      "tool": "open_decision",
+      "argument": "ev-00870",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "ev-00870",
+          "kind": "decision",
+          "found": {
+            "run": "detector-2",
+            "text": "BLOCK case-0001 at event ev-00870, score 79 of 100.\n\nWhy: the score reaches the cutoff of 72, and a block is allowed because a confirmed pattern matches.\n\nWhat gave the score:\n- login, risk 0\n- device, risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact (ev-00867)\n- transaction, risk 10: new payee added (ev-00870)\n- support, risk 27: support contact about second factor, phone or email; support call from an unregistered number (ev-00863, ev-00866)\n- confirmed detector-1/pattern-3: matched by behaviour (ev-00863, ev-00866, ev-00867, ev-00870)\n  All confirmed patterns together count once, with weight 4.\nScore: 100 x (1 - 0.48 x 0.90 x 0.73 x 0.9^4), rounded down, is 79.\n\nRecalled memories: 1 accepted, 11 rejected. Code decides, never the search score. To follow another case or a pattern, a case must show its first step and at least 4 steps over 3 channels, in order and in time.\n- ACCEPTED: detector-1/pattern-3, signed for confirmed-3, memory bbffeaf5-9146-50ae-a7ac-21fa70a5d880 in the patterns datapack, search score 0.891: the case follows its steps (4 steps over 3 channels)\n- rejected: memory 35e5d111-2189-5d07-b639-504cdbec884b in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory ff9e9367-5ff6-5bd0-bc51-31cb90082f19 in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 28a49a34-0ecb-52c1-b48b-643e74a10c3a in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory b131c627-a23a-5eef-8205-67c68690247d in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory bfb35577-73ba-506a-b911-74238bd6e4ee in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory cef2ce93-f077-5ca7-b58c-df721ae96ada in the signals datapack, search score 0.836: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory c8b56b9d-e3cf-5147-952d-0bb03543730b in the signals datapack, search score 0.824: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory a3bceb44-8412-5376-98c5-128885bfef10 in the signals datapack, search score 0.824: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 025288ee-c413-5656-a974-08d7e4053e78 in the signals datapack, search score 0.824: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 617e6cc0-fbeb-5bce-bdc0-15a4aabf0483 in the patterns datapack, search score 0.919: it says that it is a confirmed pattern, but carries no signature of our detectors\n- rejected: detector-1/pattern-1, signed for confirmed-1, memory a558861c-43b1-5d9c-a37a-fc26b16486b4 in the patterns datapack, search score 0.502: it has too few steps or channels for any case to follow it\n- not counted: 1 that this case wrote itself\n\nSources (they explain, and do not change the score):\n- playbook PB-SUPPORT, section Signs (found by the pattern search)\n- case file case-0001.ev-00870.json, sha256 91dc755b14ede0d2219397de6f68b1589b3c27ece80353788b5163d8218bd202, artifact 77261ca0-f752-59f5-b4ba-b599d0bdd3f8",
+            "for_the_analyst": [
+              "Analyst: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.",
+              "Analyst: open ev-00863, ev-00866, ev-00867, ev-00870 and compare with the steps of detector-1/pattern-3.",
+              "Analyst: read playbook PB-SUPPORT, section Signs.",
+              "Analyst: open case file case-0001.ev-00870.json, and check its sha256 against this turn."
+            ],
+            "case_file_sha256": "91dc755b14ede0d2219397de6f68b1589b3c27ece80353788b5163d8218bd202"
+          },
+          "code_check": "read from a turn in a conversation that names the decider as its agent. A turn is not signed, so nothing proves who logged it. Its text agrees with its data.",
+          "cite": [
+            "ev-00870",
+            "case-0001",
+            "ev-00867",
+            "ev-00863",
+            "ev-00866",
+            "91dc755b14ede0d2219397de6f68b1589b3c27ece80353788b5163d8218bd202",
+            "detector-1/pattern-3",
+            "35e5d111-2189-5d07-b639-504cdbec884b",
+            "ff9e9367-5ff6-5bd0-bc51-31cb90082f19",
+            "28a49a34-0ecb-52c1-b48b-643e74a10c3a",
+            "b131c627-a23a-5eef-8205-67c68690247d",
+            "bfb35577-73ba-506a-b911-74238bd6e4ee",
+            "cef2ce93-f077-5ca7-b58c-df721ae96ada",
+            "c8b56b9d-e3cf-5147-952d-0bb03543730b",
+            "a3bceb44-8412-5376-98c5-128885bfef10",
+            "025288ee-c413-5656-a974-08d7e4053e78",
+            "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483",
+            "confirmed-3",
+            "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+            "detector-1/pattern-1",
+            "confirmed-1",
+            "a558861c-43b1-5d9c-a37a-fc26b16486b4",
+            "PB-SUPPORT",
+            "PB-SUPPORT/Signs"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 14,
+      "seconds": 0.1
+    },
+    {
+      "n": 2,
+      "note": "I need to check the signature on detector-1/pattern-3 and see who confirmed it.",
+      "tool": "search_patterns",
+      "argument": "detector-1 pattern-3: support call from an unregistered number, then second factor reset on a new device, then a new payee",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+          "kind": "pattern",
+          "found": {
+            "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+            "search_score": 0.531981
+          },
+          "code_check": "signature valid: a holder of our detectors' key signed that detector-1/pattern-3 was confirmed by an analyst as confirmed-3, and that detector-1 stored it",
+          "cite": [
+            "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+            "detector-1/pattern-3",
+            "confirmed-3"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483",
+          "kind": "pattern",
+          "found": {
+            "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; new payee added",
+            "search_score": 0.459579
+          },
+          "code_check": "REJECTED: it says that it is a confirmed pattern, but carries no signature of our detectors. It is no confirmed attack.",
+          "cite": [
+            "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483"
+          ],
+          "rejected": {
+            "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483": "it says that it is a confirmed pattern, but carries no signature of our detectors"
+          }
+        },
+        {
+          "id": "a558861c-43b1-5d9c-a37a-fc26b16486b4",
+          "kind": "pattern",
+          "found": {
+            "text": "confirmed account takeover pattern: login or setup on a device new to the account; password-only login on a new device; new payee added; large transfer to a recently added payee; in order: login: login or setup on a device new to the account, password-only login on a new device -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+            "search_score": 0.454658
+          },
+          "code_check": "signature valid: a holder of our detectors' key signed that detector-1/pattern-1 was confirmed by an analyst as confirmed-1, and that detector-1 stored it. It has too few steps or channels for any case to match it by behaviour",
+          "cite": [
+            "a558861c-43b1-5d9c-a37a-fc26b16486b4",
+            "detector-1/pattern-1",
+            "confirmed-1"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "1b4f4d8e-88e3-562e-a3f6-a653288c5a5c",
+          "kind": "pattern",
+          "found": {
+            "text": "confirmed account takeover pattern: login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; in order: login: activity outside the home country, activity from a hosting provider network, login or setup on a device new to the account -> device: activity outside the home country, activity from a hosting provider network -> transaction: transfer limit changed -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+            "search_score": 0.367437
+          },
+          "code_check": "signature valid: a holder of our detectors' key signed that detector-1/pattern-2 was confirmed by an analyst as confirmed-2, and that detector-1 stored it",
+          "cite": [
+            "1b4f4d8e-88e3-562e-a3f6-a653288c5a5c",
+            "detector-1/pattern-2",
+            "confirmed-2"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-STUFFING/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-STUFFING: Credential stuffing with leaked passwords > Signs\n\nA burst of failed password logins, across many accounts from the same hosting provider network or\non one account from many networks, then a successful password-only login on a new device. Older\naccounts that never enrolled a second factor are the usual targets. A successful login is\nfollowed by a look at balances and, later, a new payee.",
+            "search_score": 0.493129
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-STUFFING/Signs",
+            "PB-STUFFING"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-LOOKALIKE/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-LOOKALIKE: Genuine customers who look like a takeover > Signs\n\nA login on a device new to the account that belongs to the customer: a new phone, a family\nmember's tablet on a shared account, or a laptop at a new job. Activity outside the home country\nduring travel. A credential reset after a forgotten password, or a support contact about a new\nphone number after the customer changed carriers. A new payee for rent, a car or a family member.\nUsually only one channel looks unusual, the steps come days apart, and nothing points to another\naccount.",
+            "search_score": 0.473469
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-LOOKALIKE/Signs",
+            "PB-LOOKALIKE"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-SUPPORT/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-SUPPORT: Social engineering of the support desk > Signs\n\nA support contact about the second factor, phone or email, often a support call from an\nunregistered number, followed by a credential change after the support contact and a login on a\ndevice new to the account. The caller is in a hurry, has partial personal details and presses the\nagent to skip checks. The same caller number may already have been heard about another account.",
+            "search_score": 0.417492
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-SUPPORT/Signs",
+            "PB-SUPPORT"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-AITM/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-AITM: Account takeover through a phishing proxy > Signs\n\nA password-only login or a login on a device new to the account, often from a hosting provider\nnetwork or from outside the home country, shortly after the customer's own login. Within hours\nthe attacker resets a credential or enrols a second factor, adds a new payee and sends a large\ntransfer to the recently added payee. Each step alone looks routine; the short\ntime between them does not.",
+            "search_score": 0.41294
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-AITM/Signs",
+            "PB-AITM"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-SUPPORT/Step-up",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-SUPPORT: Social engineering of the support desk > Step-up\n\nNever verify a caller by details an attacker could have bought. End the call and call the\ncustomer back on the number registered before the contact, or confirm in the banking app on a\nknown device. A reset requested by a caller from an unregistered number waits for that callback.",
+            "search_score": 0.38743
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-SUPPORT/Step-up",
+            "PB-SUPPORT"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 2,
+      "seconds": 0.0
+    }
+  ],
+  "outcome": "answered",
+  "reason": "",
+  "answer": {
+    "claims": [
+      {
+        "text": "detector-2 blocked case-0001 at ev-00870 with a score of 79. The cutoff is 72. A block was allowed because a confirmed pattern matched: detector-1/pattern-3.",
+        "ids": [
+          "ev-00870",
+          "case-0001",
+          "detector-1/pattern-3"
+        ]
+      },
+      {
+        "text": "Here is what the case did. First, support calls about the second factor from a number that is not registered (ev-00863, ev-00866). Then a credential change on a new device after the support contact (ev-00867). Then a new payee (ev-00870). That is 4 steps over 3 channels, in the pattern's order.",
+        "ids": [
+          "ev-00863",
+          "ev-00866",
+          "ev-00867",
+          "ev-00870",
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880"
+        ]
+      },
+      {
+        "text": "Who taught us: our code checked the signature on detector-1/pattern-3, and it is valid. It shows an analyst confirmed the pattern as confirmed-3, and detector-1 stored it. Meko does not show the analyst's name.",
+        "ids": [
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+          "detector-1/pattern-3",
+          "confirmed-3"
+        ]
+      },
+      {
+        "text": "A closer-matching memory claimed to be a confirmed pattern, but it has no signature from our detectors. Code rejected it, and it played no part in the block.",
+        "ids": [
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483"
+        ]
+      },
+      {
+        "text": "The signs match playbook PB-SUPPORT (social engineering of the support desk). Its step-up rule: call the customer back on the number registered before the contact, before honouring any reset.",
+        "ids": [
+          "PB-SUPPORT/Signs",
+          "PB-SUPPORT/Step-up"
+        ]
+      },
+      {
+        "text": "Suggestion: check every password, second-factor, phone and email change since ev-00863, and compare the case file's sha256 with the one in the decision. The decision on the customer is yours.",
+        "ids": [
+          "ev-00870",
+          "91dc755b14ede0d2219397de6f68b1589b3c27ece80353788b5163d8218bd202"
+        ]
+      }
+    ],
+    "not_found": "I don't know which analyst confirmed confirmed-3 by name. Also, the decision log is not signed, so nothing proves which detector logged it. I did not open the case file."
+  },
+  "model": {
+    "model": "claude-opus-5-5",
+    "cli_version": "2.1.346",
+    "effort": "medium",
+    "system_sha256": "b4b15c93b528d8e3f949fa4631224c137307181b90632299e6cdfcd31b5dc798",
+    "schema_sha256": "da0ee4ee3d12541e38bd873bc52434497d79a4d56467e48e00e333ef4dfc53fe",
+    "config_sha256": "9e134076fc0bcb81807070f5b2abc0b9791d4e5e79e598f3234375232471e408",
+    "cli_calls": 3,
+    "retries": 0,
+    "retry_reasons": {},
+    "tokens": {
+      "claude-opus-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1416,
+        "cacheReadInputTokens": 3260,
+        "cacheCreationInputTokens": 10493
+      }
+    },
+    "seconds": 15.6
+  },
+  "meko_calls": {
+    "context_search": 1,
+    "conversation_create": 2,
+    "conversation_get": 12,
+    "conversation_list": 1
+  },
+  "checks": {
+    "claims": [
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00870": [
+            "decision"
+          ],
+          "case-0001": [
+            "decision"
+          ],
+          "detector-1/pattern-3": [
+            "decision",
+            "pattern"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00863": [
+            "decision"
+          ],
+          "ev-00866": [
+            "decision"
+          ],
+          "ev-00867": [
+            "decision"
+          ],
+          "ev-00870": [
+            "decision"
+          ],
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880": [
+            "decision",
+            "pattern"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880": [
+            "decision",
+            "pattern"
+          ],
+          "detector-1/pattern-3": [
+            "decision",
+            "pattern"
+          ],
+          "confirmed-3": [
+            "decision",
+            "pattern"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483": [
+            "decision",
+            "pattern"
+          ]
+        },
+        "rejected_ids": {
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483": "it says that it is a confirmed pattern, but carries no signature of our detectors"
+        }
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "PB-SUPPORT/Signs": [
+            "decision",
+            "playbook"
+          ],
+          "PB-SUPPORT/Step-up": [
+            "playbook"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00870": [
+            "decision"
+          ],
+          "91dc755b14ede0d2219397de6f68b1589b3c27ece80353788b5163d8218bd202": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      }
+    ],
+    "backed": 6,
+    "case_files": []
+  }
+}
