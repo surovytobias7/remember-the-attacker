@@ -28,8 +28,8 @@ Returning attackers caught before the harm, of 120, and genuine customers flagge
 | | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
 |---|---|---|---|---|
 | each detector alone | 96 | 51 | 46 | 51 |
-| one way, A to B | 97 | 52 | 50 | 52 |
-| one way, B to A | 96 | 52 | 46 | 51 |
+| one way, A to B | 97 | 52 | 51 | 52 |
+| one way, B to A | 96 | 52 | 49 | 51 |
 | **exchange** | **99** | **54** | **58** | **53** |
 | a plain list for Meko | 100 | 55 | 59 | 54 |
 | one detector for both banks | 111 | 84 | 59 | 83 |
@@ -51,14 +51,17 @@ withdrawal. After the time of its withdrawal 23 genuine customers are flagged in
 withdrawn, as many as without the mistake. No case update counts the pattern any more, also not the planted copy; if it
 stands, 86 and 97 do.
 
-**What was changed after the count.** Two things:
+**What was changed after the first count.** A search returns three memories. In the first count, patterns that could not
+count took places among them: withdrawn ones and their copies, and in the one-way rows the patterns of the bank that is
+not trusted there. They hid good patterns. Now a search looks past both, and everything was counted again. In the worlds
+without reuse one way went from 50 to 51 and from 46 to 49, and the row "withdrawn" from 46 to 58; in the normal worlds
+"withdrawn" went from 97 to 99. No other number of the table changed.
 
-- In the first count the row "withdrawn" caught 97 and 46: the withdrawn pattern and its copy took places in the search
-  and hid good patterns. Now a search looks past them. Counted again, 99 and 58. No other row changed.
-- The rule's example is world 100, W2-06. That detector catches the attack alone too, so it does not show what the other
-  bank taught it. One condition was added: the detector does not catch it alone. That gives world 101, W2-03, which
-  `rta exchange` tells. Only 4 attacks fit, all in the worlds without reuse. In none of them did the other bank stop its
-  own attack with the first bank's pattern: the pattern counted later in that case, or at the harm itself.
+**The example** that `rta exchange` tells is the one of the rule below: world 101, W2-03. (In the first count it was
+world 100, W2-06. That detector catches the attack alone too, and missed it one way only because of the hidden
+patterns.) Only 5 attacks fit, all in the worlds without reuse, and 4 of them the detector misses alone. In none of
+these 4 did the other bank stop its own attack with the first bank's pattern: the pattern counted later in that case, or
+at the harm itself.
 
 To count again, about a minute on three processor cores: `uv run rta exchange --count`. All numbers are in
 [`exchange.json`](results/exchange.json).
@@ -76,9 +79,9 @@ so it stays valid when A withdraws the parent. The trace then says so.
 **Withdrawal.** A signed statement names the pattern by its hash and says when and why. There are two fixed reasons
 (genuine customer, wrong events), because free text could name a customer. The statement goes into the patterns
 datapack. A search returns only three memories, so a detector lists the whole datapack (`memory_get_all`) before
-anything recalled can count, and looks past up to 20 withdrawn patterns, copies and statements in a search. An open case
-loses the pattern at its next event: the agents look at it again without the pattern. The signer also forgets the exact
-identifiers of that confirmation.
+anything recalled can count, and looks past up to 20 withdrawn patterns, copies, statements and patterns of an unknown
+signer in a search. An open case loses the pattern at its next event: the agents look at it again without the pattern.
+The signer also forgets the exact identifiers of that confirmation.
 
 If Meko does not take the statement, the signer stops using the pattern all the same, names it in its summary and sends
 the statement again before its next listing (after a used-up quota: restart it and withdraw again). Until then the
@@ -119,7 +122,7 @@ that may have been withdrawn.
 
 - **Somebody deletes or overwrites the withdrawal.** For a detector that starts later, the pattern then counts.
 - **Somebody fills the datapack.** The listing gets slow and uses up the quota, which switches the patterns off. More
-  than 20 copies of a withdrawn pattern can also fill a search.
+  than 20 copies of a withdrawn pattern, or three unsigned memories, can also fill a search.
 - **The time until it is seen.** A customer who was blocked before that has to be released by a person.
 - **A trusted detector that lies.** Its patterns count until its public key is taken out of the configuration.
 - **The cost.** About one listing for each case update: one memory search for each 100 memories, or two when there are
@@ -201,5 +204,5 @@ private key first:
 uv run python -c "from rta.detect.exchange import new_key; k, p = new_key(); print(k.hex(), p)"
 ```
 
-A restarted detector needs a new run id. It can withdraw a pattern of an earlier run once a search has returned it. If
-it gets the same confirmation again, it signs again: withdraw both.
+A restarted detector needs a new run id. It can withdraw a pattern of an earlier run once a search has returned it;
+until then the withdrawal waits. If it gets the same confirmation again, it signs again: withdraw both.

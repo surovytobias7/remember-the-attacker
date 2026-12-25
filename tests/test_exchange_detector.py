@@ -14,7 +14,7 @@ import pytest
 from rta.detect.agents import CaseView, Observation, RulesAgent, make_agents
 from rta.detect.ask_first import AskFirst
 from rta.detect.behaviour import verified
-from rta.detect.exchange import new_key
+from rta.detect.exchange import Exchange, new_key
 from rta.detect.exchange_detector import ExchangeMemory, ExchangePipeline, Withdrawal, exchange_memory
 from rta.detect.features import CHANNELS, behaviour, epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
@@ -494,6 +494,44 @@ def test_withdrawn_patterns_their_copies_and_withdrawals_take_no_place_in_a_sear
     for line in result.traces:
         reasons = [m.get("rejected") for m in line["memories_used"] if m["pack"] == "patterns"]
         assert len([why for why in reasons if why not in ("withdrawn", "not_a_pattern")]) <= 3
+
+
+def test_patterns_of_a_signer_who_is_not_trusted_hide_no_other(world: World) -> None:
+    clean, fake = FakeMeko(), FakeMeko()
+    first(world, clean)
+    first(world, fake)
+    _, _, text, metadata = genuine_steps_signed_by_a(world)
+    key, public = new_key()
+    stranger = Exchange(PATTERNS, "stranger", "rta-decider", key, {"stranger": public})
+    stranger.confirming = (0, ())
+    content = {
+        k: v for k, v in json.loads(metadata["signed"]).items() if k in ("pattern_id", "signals", "steps")
+    }
+    for n in range(4):
+        content["pattern_id"] = f"pattern-{n + 1}"
+        asyncio.run(plant(fake, text, stranger.sign(f"confirmed-{n + 1}", text, content)))
+    b = detector(fake, "bank-b")
+    result = replay(world, b, split(world)[1])
+    assert b.more == 4
+    assert numbers(result) == numbers(replay(world, detector(clean, "bank-b"), split(world)[1]))
+    assert "unknown_signer" in {m.get("rejected") for m in recalled(result)}
+
+
+def test_a_withdrawal_of_an_earlier_run_waits_until_its_pattern_is_read(world: World) -> None:
+    """The analyst speaks before any search has returned the pattern: the run goes on, and says so."""
+    fake = FakeMeko()
+    first(world, fake)
+    after = split(world)[1]
+    start = epoch(after[0]["ts"])
+    early = Withdrawal("confirmed-2", start, run="bank-a")
+    b = ExchangePipeline(
+        world.accounts, make_agents("rules"), detector(fake, "bank-a", "later"), [], run_id="later",
+        withdrawals=[early, Withdrawal("confirmed-99", start, run="bank-a")], cutoff=CUTOFF,
+    )  # fmt: skip
+    result = asyncio.run(b.run(json.loads(json.dumps(after))))
+    said = result.stats["exchange"]
+    assert said["withdrawals_waiting"] == ["confirmed-99"]  # nobody ever signed for that one
+    assert [w["pattern_id"].rsplit("/", 1)[-1] for w in said["withdrawn"]] == ["pattern-2"]
 
 
 # ----- the switch ----------------------------------------------------------------------------------

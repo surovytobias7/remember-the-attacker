@@ -4,20 +4,25 @@ Off in every arm: nothing but :func:`exchange_memory` makes this memory, and ``P
 
 **When the withdrawals are read.** Before anything recalled from Meko can count: before every search for
 patterns, and before a decision on a case in which a pattern already counts. That is one listing of the
-patterns datapack; a second event in the same second of the world's clock uses the last one, if it succeeded.
+patterns datapack (two if it has more than one page); a second event in the same second of the world's clock
+uses the last one, if it succeeded.
 
-**When they cannot be read** (an error, a quota, an incomplete listing), nothing that came back from Meko
+**When they cannot be read** (an error, a quota, an incomplete listing), no pattern that came back from Meko
 counts until they can. The detector then decides as it would without the patterns: it may miss an attack that
 one would have caught, and it never blocks a customer on a pattern that may have been taken back.
 
 **A withdrawal reaches open cases too.** The pattern is taken out of an open case at the case's next event.
 The agents then look at the case again without it, and it is scored by the same rule
 (:class:`ExchangePipeline`). What was decided before stays as it was. The exact identifiers of a withdrawn
-confirmation are forgotten.
+confirmation are forgotten. If that event says nothing new, its decision has no trace line of its own and says
+``agent_called: false``, as for every quiet event; :attr:`ExchangePipeline.revisions` names it.
 
-**A withdrawal takes no place in a search.** A search returns three memories. If withdrawn patterns, planted
-copies of them or the withdrawals themselves are among them, the detector asks for as many more
-(:data:`MAX_MORE` at most) and goes on with the first three others.
+**What cannot count takes no place in a search.** A search returns three memories. If withdrawn patterns,
+planted copies of them, the withdrawals themselves or patterns of a signer that is not trusted are among them,
+the detector asks for as many more (:data:`MAX_MORE` at most) and goes on with the first three others.
+
+**A withdrawal can come too early.** A detector can withdraw a pattern of its earlier run only once a search
+has returned it. Until then the withdrawal waits, and the summary names it.
 """
 
 from __future__ import annotations
@@ -29,14 +34,22 @@ from typing import Any
 
 from rta.detect.agents import CaseView, Observation, safe_facts
 from rta.detect.behaviour import Corroboration, Step
-from rta.detect.exchange import MAX_PARENTS, WITHDRAWAL, WITHDRAWN, Exchange, Ref, identity
+from rta.detect.exchange import (
+    MAX_PARENTS,
+    UNKNOWN_SIGNER,
+    WITHDRAWAL,
+    WITHDRAWN,
+    Exchange,
+    Ref,
+    identity,
+)
 from rta.detect.features import CHANNELS, WINDOW_SECONDS, Features, Signal, epoch
 from rta.detect.feed import FeedItem
 from rta.detect.memory import MemoryMode, Pattern, SharedMemory
 from rta.detect.pipeline import Case, PatternMatch, Pipeline, RunResult, score_case
 from rta.memory import MekoError, MemoryGateway, MemoryHit, Recall
 
-MAX_MORE = 20  # how many withdrawn patterns, copies of them and withdrawals a search can look past
+MAX_MORE = 20  # how many memories that cannot count a search can look past
 
 
 @dataclass(frozen=True)
@@ -108,13 +121,13 @@ class ExchangeMemory(SharedMemory):
     async def _ask(
         self, search: Callable[[str, int], Awaitable[Recall]], question: str, limit: int
     ) -> Recall:
-        """A search for patterns in which withdrawn ones and withdrawals take no place: it asks for as many
+        """A search for patterns in which those that cannot count take no place: it asks for as many
         more as it finds, up to :data:`MAX_MORE`. They stay in the answer, so the trace names them."""
         if search != self.gateways["decider"].recall_pattern_candidates:
             return await super()._ask(search, question, limit)
         while True:
             recall = await super()._ask(search, question, limit + self.more)
-            back = [self._taken_back(hit) for hit in recall.hits]
+            back = [self._cannot_count(hit) for hit in recall.hits]
             if sum(back) <= self.more or self.more == MAX_MORE:
                 break
             self.more = min(sum(back), MAX_MORE)
@@ -128,11 +141,12 @@ class ExchangeMemory(SharedMemory):
                 kept.append(hit)
         return Recall(tuple(kept), recall.degraded)
 
-    def _taken_back(self, hit: MemoryHit) -> bool:
-        """Whether a memory is a withdrawal, a withdrawn pattern or a copy of one."""
+    def _cannot_count(self, hit: MemoryHit) -> bool:
+        """Whether a memory is a withdrawal, a withdrawn pattern or a copy of one, or signed by somebody whom
+        this detector does not trust."""
         if hit.text.startswith(WITHDRAWAL):
             return True
-        return self.exchange.rebuild(hit, {})[1].get("rejected") == WITHDRAWN
+        return self.exchange.rebuild(hit, {})[1].get("rejected") in (WITHDRAWN, UNKNOWN_SIGNER)
 
     async def recall(
         self, case_id: str, account_id: str, names: set[str], case_steps: tuple[Step, ...], t: int
@@ -226,6 +240,7 @@ class ExchangePipeline(Pipeline):
             raise ValueError("the exchange does not go together with the shared identifiers")
         super().__init__(accounts, agents, memory, feed, run_id=run_id, **options)
         self.withdrawals = sorted(withdrawals, key=lambda item: item.at)
+        self.waiting: list[Withdrawal] = []  # those of a pattern that this detector does not know yet
         self.revisions: list[dict[str, Any]] = []  # the open cases that lost a pattern
         self._windows: dict[str, list[Signal]] = {}  # case id -> what the agents last looked at
 
@@ -242,15 +257,23 @@ class ExchangePipeline(Pipeline):
             "withdrawals_not_in_meko": [
                 self.memory.exchange.known[ref].name for ref in self.memory.unpublished
             ],
+            "withdrawals_waiting": [item.feed_id for item in self.waiting],
             "revisions": self.revisions,
         }
 
     async def _deliver_feed(self, before: int | None) -> None:
         """The analyst's confirmations and withdrawals in the order of time, a confirmation first."""
+        for item in list(self.waiting):
+            if self.memory.exchange.signed_for(item.feed_id, item.run) is not None:
+                self.waiting.remove(item)
+                await self.memory.withdraw(item)
         while self.withdrawals and (before is None or self.withdrawals[0].at < before):
             item = self.withdrawals.pop(0)
             await super()._deliver_feed(item.at + 1)
-            await self.memory.withdraw(item)
+            if self.memory.exchange.signed_for(item.feed_id, item.run) is None:
+                self.waiting.append(item)
+            else:
+                await self.memory.withdraw(item)
         await super()._deliver_feed(before)
 
     async def _handle(self, event: Mapping[str, Any]) -> None:
@@ -299,6 +322,8 @@ class ExchangePipeline(Pipeline):
             view = CaseView(case.case_id, channel, own, facts, patterns)
             found.append(await self.agents[channel].observe(view))
             self._agent_calls += 1
+            if self.trace is not None:
+                await self.trace.flush_tokens()  # as in _update
         return found
 
     async def _update(
