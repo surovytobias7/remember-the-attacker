@@ -151,7 +151,7 @@ def test_a_pattern_derived_from_the_mistake_is_named_for_a_look_only(
     beside = {one.customer for r in found.values() for one in r.rows if one.derived}
     assert beside == {"C0069", "C0077"}
     for customer in beside:
-        assert run.note(row(found[A], customer)) == "a pattern derived from it counted, too"
+        assert run.note(row(found[A], customer)) == "a derived pattern counted, too"
 
 
 def test_where_the_score_is_not_that_of_a_world_without_the_mistake() -> None:

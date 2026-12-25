@@ -102,7 +102,7 @@ def beside(row: Row) -> list[str]:
     """What a person has to know beside the two actions: a decision of which nothing can be said, and a
     pattern in the same case that was derived from the withdrawn one."""
     found = [f"{look.event_id}: {look.unsaid}" for look in row.looks if look.unsaid][:1]
-    return [*found, "a pattern derived from it counted, too"] if row.derived else found
+    return [*found, "a derived pattern counted, too"] if row.derived else found
 
 
 def note(row: Row) -> str:
