@@ -78,6 +78,7 @@ def _tab(demo: D.Demo, why: Why) -> None:
         st.markdown("".join(map(I.claim_html, I.claims(session))), unsafe_allow_html=True)
         if session["answer"] is not None and session["answer"]["not_found"]:
             st.markdown(f"*Not found out:* {I.plain_markdown(session['answer']['not_found'])}")
+        _beside(session)
     with st.expander("Everything that came back, and what code found about it"):
         st.markdown("".join(map(I.finding_html, I.long_findings(session))), unsafe_allow_html=True)
         if rows := I.returned(session):
@@ -85,8 +86,22 @@ def _tab(demo: D.Demo, why: Why) -> None:
     _alert(session, demo, why)
 
 
+def _beside(session: Any) -> None:
+    """For a question about cases: the answer's list beside the one that code made afterwards."""
+    found = I.beside(session)
+    if found is None:
+        return
+    st.markdown("**Its cases beside code's own list**, made after the answer. The investigator never saw it.")
+    (st.success if found.same else st.warning)(found.result)
+    if found.rows:
+        st.table(list(found.rows), hide_header=False)
+    st.caption(" ".join(found.notes))
+
+
 def _alert(session: Any, demo: D.Demo, why: Why) -> None:
     event, world = session["question"]["event_id"], session["memory"]["world"]
+    if event is None:  # a question about cases, not about one alert
+        return
     if I.two_banks(session):  # no world of the demo: the turn itself, as the investigator read it
         text = I.logged(session)
         label = f"Open the decision at {event}, as the detector of {session['memory']['asked_at']} logged it"

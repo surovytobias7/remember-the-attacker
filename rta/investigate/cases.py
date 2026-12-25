@@ -134,6 +134,14 @@ def found_words(row: Mapping[str, Any]) -> str:
     return NOTHING_CHANGES if row["indirect"] and row["found"] == AGREES else FOUND[row["found"]]
 
 
+def more_for_a_look(count: int) -> str:
+    """The indirect cases that the answer leaves out, which it may."""
+    return (
+        f"Code also names {count} more for a look, in which only a pattern counted that was derived from the"
+        " lesson."
+    )
+
+
 def facts(session: Mapping[str, Any]) -> dict[str, str]:
     """What code's list says of each direct case: the action then, and without the pattern."""
     said = {}
@@ -172,8 +180,5 @@ def comparison_lines(session: Mapping[str, Any]) -> list[str]:
         if not row["came_back"] and row["answer"] is not None:
             lines.append("    NO LOOKUP brought this case")
     if found["indirect_not_named"]:
-        lines.append(
-            f"Code also names {found['indirect_not_named']} more for a look, in which only a pattern counted"
-            " that was derived from the lesson."
-        )
+        lines.append(more_for_a_look(found["indirect_not_named"]))
     return [*lines, NO_PROOF]

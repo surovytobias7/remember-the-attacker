@@ -14,6 +14,7 @@ from rta.detect import exchange_review
 from rta.detect.exchange_review_run import run as review_run
 from rta.investigate import agent, cases, session, touched, two_banks
 from rta.investigate.lookups import CASE_TOOLS, LIST_DECISIONS, LISTING, READS, TOOLS, Desk
+from rta.ui import investigator as I
 from tests.test_investigator import PIN, Cli, answer, ask, log_as_the_decider, look, look_up, turn_of
 
 WRONG = "bank-b/b-1/pattern-1"
@@ -273,6 +274,32 @@ def test_without_codes_list_nothing_is_said_to_be_complete(fresh, monkeypatch):
 def test_a_reply_without_the_list_of_cases_is_asked_again(memory):
     done, _ = investigate(memory, *WAY, answer(("x", WRONG)), verdict(RIGHT))
     assert (done["outcome"], done["model"]["retries"]) == ("answered", 1)
+
+
+# ----- the tab "Ask why" ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("advised", "same", "words"),
+    [
+        (RIGHT, True, ["same advice", "same advice"]),
+        (RIGHT[:1], False, ["same advice", "ONLY CODE names it"]),
+        ([("case-0005", "release"), *RIGHT[1:], (DERIVED, "keep"), ("case-0099", "keep")], False,
+         ["OTHER ADVICE", "same advice", "neither changes anything", "ONLY THE ANSWER names it"]),
+    ],
+)  # fmt: skip
+def test_the_tab_shows_the_same_comparison(memory, advised, same, words):
+    done, _ = investigate(memory, *WAY, verdict(advised))
+    shown = I.beside(done)
+    assert shown.same == same
+    assert shown.result.removesuffix(".") in session.as_text(done)
+    assert [word in row["Compared"] for word, row in zip(words, shown.rows, strict=True)] == [True] * len(
+        words
+    )
+    assert shown.rows[0]["Code's list"].startswith("lower to a hold (ev")
+    assert shown.notes[-1] == cases.NO_PROOF
+    assert I.beside({"checks": {}}) is None
+    assert I.beside({**done, "checks": {"cases": None}}).result == cases.NO_LIST
 
 
 # ----- the session file ------------------------------------------------------------------------------

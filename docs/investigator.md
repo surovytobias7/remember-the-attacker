@@ -72,7 +72,7 @@ It was asked once, as the others, with the same prompt. Our reading:
 
 ## A question about several cases
 
-**Not asked yet.** Question 5 is put as somebody of Bank B, after the bank has withdrawn a lesson in the
+Question 5 is put as somebody of Bank B, after the bank has withdrawn a lesson in the
 [exchange's](exchange.md) story: "Which of our cases did this withdrawn lesson touch, and what should we do about each?"
 No single record holds the answer. The investigator has to find the withdrawal, find the decisions in which the pattern
 counted, and open them to see what is left without it.
@@ -86,7 +86,11 @@ those that only one names, and whether the advice agrees. A wrong or an incomple
 right one. [What is compared, and how](protocol-changes/2026-12-25-t3-ask-question5.md), was written beforehand. Code's
 list is a fixed rule over turns that nobody signed, so it is no proof either.
 
-It will be asked once, on FakeMeko, and that session is published whatever it says.
+It was asked once, on FakeMeko. The [session](../rta/investigate/sessions/) is published as it is. Our reading:
+
+- **Right.** TO WRITE after the session.
+- **Imprecise.** TO WRITE after the session.
+- **Missing.** TO WRITE after the session.
 
 ## On live Meko
 

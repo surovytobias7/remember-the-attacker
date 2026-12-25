@@ -1,4 +1,4 @@
-"""The demo's tab with the investigator's four recorded sessions: what it shows, without Streamlit.
+"""The demo's tab with the investigator's five recorded sessions: what it shows, without Streamlit.
 
 Everything comes from the session files (``rta.investigate.recorded``). Nothing here calls a model or Meko.
 ``rta.ui.investigator_app`` lays it out.
@@ -15,6 +15,7 @@ from html import escape
 from typing import Any
 
 from rta.detect.decision_record import REASONS, from_trace
+from rta.investigate import cases
 from rta.investigate.session import BACKED, FILES, NOT_BACKED, PARTLY, _plain
 from rta.investigate.world import SECOND, Memory
 from rta.ui import data as D
@@ -25,8 +26,9 @@ SHORT = {
     2: "Is it a confirmed attack?",
     3: "Was this step-up right?",
     4: "Which bank taught us that?",
+    5: "What did a wrong lesson touch?",
 }
-ORDER = (4, 1, 2, 3)  # as the tab offers them: first the story of the two banks
+ORDER = (4, 5, 1, 2, 3)  # as the tab offers them: first the story of the two banks
 LONG = 400  # a finding longer than this is shown as a list, not in the table
 TOOLS = {
     "open_decision": "Open a decision",
@@ -34,9 +36,11 @@ TOOLS = {
     "search_patterns": "Search the patterns",
     "search_signals": "Search the signals",
     "search_knowledge": "Search the knowledge base",
+    "list_decisions": "List the decisions that a pattern touched",
 }
 KINDS = {
     "decision": ("decision", "decisions"),
+    "listed_decision": ("decision in the list", "decisions in the list"),
     "case_file": ("case file", "case files"),
     "pattern": ("pattern", "patterns"),
     "withdrawal": ("withdrawal", "withdrawals"),
@@ -191,6 +195,48 @@ def all_good(session: Mapping[str, Any]) -> bool:
         and checks["backed"] == len(checks["claims"])
         and all(f["status"] == "matches" for f in checks["case_files"])
     )
+
+
+@dataclass(frozen=True)
+class Beside:
+    """The cases of the answer beside the cases of code's own list (``rta.investigate.cases``)."""
+
+    result: str
+    same: bool
+    rows: tuple[dict[str, str], ...]  # their cells are Markdown
+    notes: tuple[str, ...]
+
+
+def beside(session: Mapping[str, Any]) -> Beside | None:
+    """The comparison of a question about cases, or None for the other questions."""
+    if "cases" not in session["checks"]:
+        return None
+    found = session["checks"]["cases"]
+    if found is None:
+        return Beside(cases.NO_LIST, False, (), ())
+    code = cases.facts(session)
+
+    def codes(row: Mapping[str, Any]) -> str:
+        why = code.get(row["case"]) or ("only a derived pattern counted" if row["indirect"] else "")
+        return cases.words(row["code"]) + (f" ({plain_markdown(why)})" if why else "")
+
+    def compared(row: Mapping[str, Any]) -> str:
+        opened = f" The investigator opened {row['opened']} of {D.plural(row['decisions'], 'decision')}."
+        return f"{cases.found_words(row)}.{opened if row['decisions'] else ''}"
+
+    rows = tuple(
+        {
+            "Case": plain_markdown(row["case"]),
+            "The answer": cases.words(row["answer"]),
+            "Code's list": codes(row),
+            "Compared": compared(row),
+        }
+        for row in found["cases"]
+    )
+    notes = [cases.NO_PROOF]
+    if more := found["indirect_not_named"]:
+        notes.insert(0, cases.more_for_a_look(more))
+    return Beside(f"{cases.RESULT[found['result']]}.", found["result"] == cases.SAME, rows, tuple(notes))
 
 
 def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:

@@ -1,4 +1,4 @@
-"""The four sessions recorded on 25 December 2026, each question asked once, and our reading of the answers.
+"""The five sessions recorded on 25 December 2026, each question asked once, and our reading of the answers.
 
 The files are as ``rta ask`` wrote them. Nothing was asked again and nothing was left out. The reading was
 written afterwards by hand, against the events and the labels of the replay, which the investigator never saw.
@@ -53,6 +53,11 @@ READING: dict[int, dict[str, str]] = {
         " analyst confirmed that attack, so the lesson stands without the withdrawn source. It names two"
         " memories of the withdrawn pattern, but not that one is a copy which somebody planted. It made one"
         " lookup, did not open the case file, and does not say so.",
+    },
+    5: {
+        RIGHT: "TO WRITE after the session.",
+        IMPRECISE: "TO WRITE after the session.",
+        MISSING: "TO WRITE after the session.",
     },
 }
 

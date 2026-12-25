@@ -1,4 +1,4 @@
-"""The four recorded sessions: they still pass the check, the lookups still bring the same, and our reading
+"""The five recorded sessions: they still pass the check, the lookups still bring the same, and our reading
 of the answers rests on facts of the replay. No model is called."""
 
 import asyncio
@@ -12,7 +12,7 @@ import pytest
 from rta.detect import model_pin, second
 from rta.detect.exchange_count import ALONE
 from rta.detect.exchange_count import replay as replay_exchange
-from rta.investigate import agent, recorded, two_banks, world
+from rta.investigate import agent, recorded, touched, two_banks, world
 from rta.investigate.lookups import Desk
 from rta.investigate.session import NotASession, as_text
 from rta.ui import investigator as I
@@ -25,7 +25,7 @@ SESSIONS = recorded.recorded()
 @pytest.fixture(scope="module")
 def memories():
     one, two = asyncio.run(world.build()), asyncio.run(two_banks.build())
-    return {1: one, 2: one, 3: one, two_banks.NUMBER: two}
+    return {1: one, 2: one, 3: one, two_banks.NUMBER: two, touched.NUMBER: asyncio.run(touched.build())}
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +42,7 @@ def replay():
 def test_each_question_has_one_answered_session():
     files = sorted(p.name for p in recorded.FOLDER.iterdir())
     assert files == [f"{s['session']}.json" for s in SESSIONS.values()]
-    assert list(SESSIONS) == [1, 2, 3, 4] == list(recorded.READING) == sorted(I.ORDER)
+    assert list(SESSIONS) == [1, 2, 3, 4, 5] == list(recorded.READING) == sorted(I.ORDER)
     assert all(s["outcome"] == "answered" for s in SESSIONS.values())
 
 
@@ -50,7 +50,8 @@ def test_each_question_has_one_answered_session():
 def test_the_prompt_the_schema_and_the_model_are_the_ones_of_the_code(number, memories):
     session, memory = SESSIONS[number], memories[number]
     pin = model_pin.load()
-    assert {k: session["model"][k] for k in agent.hashes(pin)} == agent.hashes(pin)
+    hashes = agent.hashes(pin, agent.CASES if number == touched.NUMBER else agent.ALERT)
+    assert {k: session["model"][k] for k in hashes} == hashes
     assert (session["model"]["model"], session["model"]["cli_version"]) == (agent.MODEL, pin["cli_version"])
     question = memory.questions[number]
     assert session["question"] == {"number": number, "text": question.text, "event_id": question.event_id}
@@ -67,9 +68,16 @@ def test_the_same_lookups_still_bring_the_same(number, memories):
         [{**lookup, "seconds": 0} for lookup in json.loads(json.dumps(lookups))]
         for lookups in (session["lookups"], desk.lookups)
     )
-    if number == two_banks.NUMBER:  # each bank makes new keys, so what is made from them differs
+    if number in (
+        two_banks.NUMBER,
+        touched.NUMBER,
+    ):  # each bank makes new keys, so what is made from them differs
         then, now = masked(then), masked(now)
     assert now == then
+
+
+def test_code_makes_the_same_list_of_cases_again(memories):
+    assert asyncio.run(memories[touched.NUMBER].code_list()) == SESSIONS[touched.NUMBER]["code_list"]
 
 
 # ----- our reading -----------------------------------------------------------------------------------------
