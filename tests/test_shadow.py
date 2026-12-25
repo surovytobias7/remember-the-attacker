@@ -397,7 +397,18 @@ def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing:
     (tmp_path / "k.csv").write_text(
         f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n"
     )
-    assert signals(load(path, customers=tmp_path / "k.csv")) == [[], [], *[["sensitive_support"]] * 3]
+    bank = load(path, customers=tmp_path / "k.csv")
+    assert signals(bank) == [[], [], *[["sensitive_support"]] * 3]
+    assert any(text.startswith("phone is empty in 2 of 3 rows") for text in bank.blind)
+
+
+@pytest.mark.parametrize("caller", ["withheld", "anonymous", "PHONE-A", "+0900"])
+def test_a_caller_without_a_plain_number_is_still_a_strange_caller(tmp_path: Path, caller: str) -> None:
+    path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{CALL}{caller}")
+    (tmp_path / "k.csv").write_text("customer,country,phone,devices\na,SK,+1,d1\n")
+    bank = load(path, customers=tmp_path / "k.csv")
+    assert signals(bank) == [["sensitive_support", "unregistered_caller"]]
+    assert not any("column phone" in text or "phone is empty" in text for text in bank.blind)
 
 
 def test_a_column_with_gaps_is_named(tmp_path: Path) -> None:

@@ -225,7 +225,7 @@ def _phone(text: str) -> str | None:
     if not text or text.lower() == WITHHELD:
         return None
     text = re.sub(r"[\s()./-]", "", text)
-    if not re.search(r"[1-9]", text):  # a lone 0 or a dash of another alphabet is no number
+    if not re.search(r"[^\W0_]", text):  # a lone 0 or a dash of another alphabet is no number
         return None
     return "+" + text[2:] if text.startswith("00") else text
 
@@ -467,6 +467,12 @@ CHANNEL_LOSES = {
 }
 
 
+def _says_nothing(row: Row, column: str) -> bool:
+    """Is the value missing? In a phone number that includes a 0 or a lone sign, but not a withheld one."""
+    text = row.values[column]
+    return not text or (column == "phone" and _phone(text) is None and text.lower() != WITHHELD)
+
+
 def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
     """What the detector cannot see in these files, in plain words."""
     found = []
@@ -479,7 +485,7 @@ def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
     for column, (where, loss) in LOSES.items():
         able = [r for channel, names in where.items() for r in by_channel[channel]
                 if r.values["event"].lower() in names]  # fmt: skip
-        empty = sum(1 for r in able if not r.values[column])
+        empty = sum(1 for r in able if _says_nothing(r, column))
         if able and empty == len(able):
             found.append(f"No value in the column {column}: it cannot see {loss}.")
         elif empty:
