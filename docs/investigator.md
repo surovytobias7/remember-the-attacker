@@ -1,6 +1,6 @@
 # An investigator that answers from the shared memory
 
-**Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows only the
+**Exploratory, no part of the study.** An analyst asks about one alert, or in question 5 about several cases. A Claude agent that knows only the
 question chooses what to look up in the detectors' shared memory, and answers with the ids it relied on. Code
 runs every lookup and checks the answer. The agent changes no score and stores no memory. It ran on FakeMeko,
 our stand-in, not [live Meko](#on-live-meko).
@@ -70,6 +70,25 @@ It was asked once, as the others, with the same prompt. Our reading:
   pattern, but not that one is a copy which somebody planted. It made one lookup, did not open the case file, and does
   not say so.
 
+## A question about several cases
+
+**Not asked yet.** Question 5 is put as somebody of Bank B, after the bank has withdrawn a lesson in the
+[exchange's](exchange.md) story: "Which of our cases did this withdrawn lesson touch, and what should we do about each?"
+No single record holds the answer. The investigator has to find the withdrawal, find the decisions in which the pattern
+counted, and open them to see what is left without it.
+
+It has one lookup more than for the other questions: the turns that name its own bank's detector, in the cases in which
+a pattern counted, with the event, the case, the action, and whether the pattern counted. It gives no reason and no advice. So
+after that lookup, which cases to name is no longer hard. What to do about each it still has to find out.
+
+The answer also lists the cases, with one of six actions for each. Afterwards code makes
+[its own list](exchange.md#the-review-list), which the model never sees, and prints the two beside each other: the cases that both name,
+those that only one names, and whether the advice agrees. A wrong or an incomplete answer is printed as plainly as a
+right one. [What is compared, and how](protocol-changes/2026-12-25-t3-ask-question5.md), was written beforehand. Code's
+list is a fixed rule over turns that nobody signed, so it is no proof either.
+
+It will be asked once, on FakeMeko, and that session is published whatever it says.
+
 ## On live Meko
 
 **Not run yet.** Question 4 can be asked once more about the exchange's [live run](exchange.md#the-live-run), on the two
@@ -105,8 +124,8 @@ in it. How live Meko ranks the exchange's memories for the model's own searches 
 
 ## What it can look up
 
-The decision logged at an event, its case file, and by meaning the patterns, notes on events and playbooks.
-After eight lookups it must answer.
+The decision logged at an event, its case file, and by meaning the patterns, notes on events and playbooks. For a
+[question about cases](#a-question-about-several-cases), also the decisions in which a pattern counted. After eight lookups it must answer.
 
 **It cannot write.** It names a lookup and gives one string, and code checks both. The connection refuses
 every tool that is not a read, except to open the conversation that a search needs.

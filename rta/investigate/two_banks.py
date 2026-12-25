@@ -16,11 +16,13 @@ The investigator reads as somebody of that bank: it holds the two public keys an
 
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 from rta.detect.exchange import new_key
 from rta.detect.exchange_count import EXCHANGE, replay
-from rta.detect.exchange_story import CAMPAIGN, KIND, SEED, caught
+from rta.detect.exchange_story import CAMPAIGN, KIND, SEED, Caught, caught
 from rta.detect.exchange_world import (
     A,
     B,
@@ -31,6 +33,7 @@ from rta.detect.exchange_world import (
     plan,
     wrong_confirmation,
 )
+from rta.detect.pipeline import RunResult
 from rta.detect.second import read
 from rta.investigate.world import ASKED, Memory, Question
 from rta.memory import FakeMeko
@@ -39,8 +42,26 @@ from rta.memory.factory import FAKE_DATAPACKS
 NUMBER = 4
 
 
-async def build() -> Memory:
-    """The memory of the module docstring, on a new FakeMeko, and its one question."""
+@dataclass(frozen=True)
+class Replayed:
+    """The memory of the module docstring, on a new FakeMeko, and the run that wrote it."""
+
+    store: FakeMeko
+    trust: Mapping[str, str]
+    results: Mapping[str, RunResult]
+    block: Caught
+
+    @property
+    def about(self) -> dict[str, Any]:
+        """What a session says of the memory."""
+        turns = sum(len(r.traces) for r in self.results.values())
+        return {
+            "meko": "fake", "world": SEED, "variant": KIND, "detectors": [A, B], "asked_at": self.block.bank,
+            "agents": "rules", "decision_turns": turns,
+        }  # fmt: skip
+
+
+async def replayed() -> Replayed:
     world = read(KIND, SEED)
     wrong = wrong_confirmation(world, (await replay(world, EXCHANGE)).sides)
     if wrong is None:
@@ -56,11 +77,11 @@ async def build() -> Memory:
     block = caught(world, results, next(c for c in world.truth.campaigns if c["campaign_id"] == CAMPAIGN))
     if block is None:
         raise RuntimeError("the story's attack is not caught")  # pragma: no cover
-    return Memory(
-        store, FAKE_DATAPACKS, None, {NUMBER: Question(NUMBER, ASKED[1], block.decision["event_id"])},
-        {
-            "meko": "fake", "world": SEED, "variant": KIND, "detectors": [A, B], "asked_at": block.bank,
-            "agents": "rules", "decision_turns": sum(len(r.traces) for r in results.values()),
-        },
-        trust=trust,
-    )  # fmt: skip
+    return Replayed(store, trust, results, block)
+
+
+async def build() -> Memory:
+    """The memory, and its one question."""
+    done = await replayed()
+    question = Question(NUMBER, ASKED[1], done.block.decision["event_id"])
+    return Memory(done.store, FAKE_DATAPACKS, None, {NUMBER: question}, done.about, trust=done.trust)

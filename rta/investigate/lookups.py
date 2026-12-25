@@ -1,6 +1,7 @@
-"""The five lookups that the investigator may ask for, and the transport that lets nothing but reads through.
+"""The lookups that the investigator may ask for, and the transport that lets nothing but reads through.
 
-The model never calls Meko. It names one of :data:`TOOLS` and gives one string. :class:`Desk` checks both,
+The model never calls Meko. It names one of :data:`TOOLS` (or, for a question
+about cases, of :data:`CASE_TOOLS`) and gives one string. :class:`Desk` checks both,
 asks Meko through a ``MemoryGateway`` as any other part of the project does (so a live call would be metered
 in the ledger), and hands back plain items.
 
@@ -21,6 +22,7 @@ import hashlib
 import json
 import re
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
@@ -35,7 +37,7 @@ from rta.detect.shared_patterns import (
     UNSIGNED,
     SharedPatterns,
 )
-from rta.investigate.signers import Found, Signers
+from rta.investigate.signers import Found, Signers, counted
 from rta.investigate.world import Memory
 from rta.memory import BudgetExceeded, MekoError, MemoryGateway, MemoryHit
 from rta.memory.gateway import case_file_content
@@ -66,6 +68,19 @@ TOOLS: Mapping[str, str] = {
     " words.",
     "search_knowledge": "The knowledge base: the bank's playbooks and the cards of confirmed patterns, by"
     " meaning. Argument: a description in words.",
+}
+
+# One more, only for a question about cases (rta.investigate.touched). It says what there is to open, and
+# nothing about why.
+LIST_DECISIONS = "list_decisions"
+CASE_TOOLS: Mapping[str, str] = {
+    **TOOLS,
+    "search_patterns": "Patterns that are stored as confirmed attacks, withdrawals of such patterns, and"
+    " knowledge-base passages, by meaning. Argument: a description in words.",
+    LIST_DECISIONS: "The decision turns that name our own detector's run, in the cases in which one pattern"
+    " counted: the event, the case, the action, and whether the pattern counted there. To see why, open the"
+    " decision. Argument: the pattern's full name, such as bank-x/x-1/pattern-99, from the `cite` list of an"
+    " item that came back.",
 }
 
 READS = frozenset(
@@ -145,10 +160,12 @@ class Desk:
             str(memory.datapacks.patterns), session, AGENT, memory.key
         )
         self._signers = memory.trust and Signers(str(memory.datapacks.patterns), session, AGENT, memory.trust)
+        self._runs = memory.runs
         self._playbooks = PlaybookLibrary()
         self._clock = clock
         self._turns: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] | None = None
         self._unread = 0  # the decider's conversations and turns that were left out
+        self._not_whole = 0  # its turns that hold no complete decision
         self._files: dict[str, list[dict[str, Any]]] = {}  # sha256 -> the opened decisions that name it
         self.lookups: list[dict[str, Any]] = []
 
@@ -190,9 +207,21 @@ class Desk:
         return lookup
 
     def _missing(self, tool: str) -> str:
+        """What an empty answer may have missed."""
+        if tool == LIST_DECISIONS:
+            return self._left_out()
         if tool != "open_decision" or not self._unread:
             return ""
         return f"; {self._unread} conversations or turns of the decider could not be read"
+
+    def _left_out(self) -> str:
+        """What a list of the decisions may miss."""
+        parts = []
+        if self._unread:
+            parts.append(f"; {self._unread} conversations or turns of the decider could not be read")
+        if self._not_whole:
+            parts.append(f"; {self._not_whole} of its turns hold no complete decision and are not listed")
+        return "".join(parts)
 
     async def _run(self, tool: str, argument: str) -> list[dict[str, Any]] | None:
         lookups: dict[str, Callable[[str], Awaitable[list[dict[str, Any]] | None]]] = {
@@ -202,6 +231,8 @@ class Desk:
             "search_signals": self._signals,
             "search_knowledge": self._knowledge,
         }
+        if self._runs and self._signers:
+            lookups[LIST_DECISIONS] = self._decisions_with
         if tool not in lookups:
             raise Refused("there is no such lookup")
         if tool.startswith("search_") and not (argument.strip() and len(argument) <= MAX_QUERY):
@@ -320,6 +351,40 @@ class Desk:
             items.append({**item, "code_check": check, "cite": cite})
         return items
 
+    async def _decisions_with(self, name: str) -> list[dict[str, Any]] | None:
+        """The asking bank's decisions in every case in which one pattern counted, in the order in which Meko
+        holds their turns. A turn does not say when it was logged. The pattern is told by its signer's key
+        and the hash of its content, which code takes from a signature, never by the name in a turn."""
+        if not any(name in item["cite"] for lookup in self.lookups for item in lookup["items"]):
+            raise Refused(f"{LIST_DECISIONS} needs the full name of a pattern that a lookup brought back")
+        if self._turns is None and not await self._read_turns():
+            return None
+        await self._signers.refresh(self.gateway)
+        refs = self._signers.named(name)
+        if len(refs) != 1:
+            raise Refused("code found no valid signature for one pattern of this name")
+        own = [
+            (decision, _counted_in(refs[0], counted(decision)))
+            for turns in (self._turns or {}).values()
+            for decision, _ in turns
+            if decision["run_id"] in self._runs and _in_form(CASE, decision["case_id"])
+        ]
+        touched = {decision["case_id"] for decision, said in own if said != "no"}
+        times = Counter(decision["event_id"] for decision, _ in own)
+        missing = self._left_out()
+        twice = " More than one turn claims this event."
+        return [
+            _item(
+                decision["event_id"], "listed_decision",
+                {"case": decision["case_id"], "action": decision["action"], "the_pattern_counted": said},
+                "from a turn that names our detector's run. A turn is not signed. Whether the pattern counted"
+                " is told by the hash of its signed content" + missing + "."
+                + (twice if times[decision["event_id"]] > 1 else ""),
+                [decision["event_id"], decision["case_id"]],
+            )
+            for decision, said in own if decision["case_id"] in touched
+        ]  # fmt: skip
+
     async def _read_turns(self) -> bool:
         """Every decision turn of the datapack by its event, read once per session. Meko has no search for
         a turn. A turn without a complete decision is left out. Whatever else cannot be read, or is too long
@@ -328,7 +393,7 @@ class Desk:
         if conversations is None:
             return False
         turns: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = {}
-        unread = 0
+        unread = not_whole = 0
         for conversation in conversations:
             if conversation.agent_id != DECIDER:
                 continue
@@ -347,6 +412,7 @@ class Desk:
                     decision = {**read_turn(message), "exchange": read_part(message)}
                     item = _turn(decision, message)
                 except NotADecision:
+                    not_whole += 1
                     continue
                 except Exception:  # its fields may hold anything
                     unread += 1
@@ -355,7 +421,7 @@ class Desk:
                     unread += 1
                     continue
                 turns.setdefault(item["id"], []).append((decision, item))
-        self._turns, self._unread = turns, unread
+        self._turns, self._unread, self._not_whole = turns, unread, not_whole
         return True
 
     async def _case_file(self, sha256: str) -> list[dict[str, Any]] | None:
@@ -419,6 +485,10 @@ def _turn(decision: Mapping[str, Any], message: Mapping[str, Any]) -> dict[str, 
     ]  # fmt: skip
     data = {"run": run, "text": text, "for_the_analyst": look_at(decision), "case_file_sha256": sha256}
     return _item(event_id, "decision", data, check, ids)
+
+
+def _counted_in(ref: Any, counted: set[Any] | None) -> str:
+    return "not known" if counted is None else "yes" if ref in counted else "no"
 
 
 def _size(value: Any) -> int:
