@@ -282,7 +282,8 @@ def test_two_banks_that_teach_each_other():
     assert (
         f"they catch **{no_reuse['caught']['exchange']} of 120** returning attacks, against "
         f"{no_reuse['caught']['alone']} when each learns alone; otherwise "
-        f"{usual['caught']['exchange']} against {usual['caught']['alone']}. They flag {no_reuse['genuine_flagged']['exchange']} and "
+        f"{usual['caught']['exchange']} against {usual['caught']['alone']}. "
+        f"They flag {no_reuse['genuine_flagged']['exchange']} and "
         f"{usual['genuine_flagged']['exchange']} of 2,680 genuine customers, against {alone.pop()}."
     ) in README
     rows = {
