@@ -22,7 +22,8 @@ there is left out and counted.
 
 **Lineage.** A pattern that was derived from a withdrawn one stands on its own confirmation and still counts.
 The cases in which one counted are named as indirect and only for a look, without another score. What was
-derived from what is read from the turns of all banks, as far as they say it.
+derived from what is read from the bank's own turns, as far as they say it. If it came from the mistake over
+a pattern that only the other bank used, the bank's turns do not say so, and the case is missing there.
 
 **The advice** is a fixed rule of two actions (:func:`advise`). It knows no label, and nothing that an analyst
 has done since.
@@ -135,8 +136,9 @@ class Held:
 
 
 async def read_meko(gateway: MemoryGateway, trust: Mapping[str, str]) -> Held | None:
-    """The withdrawals that ``trust``'s keys signed, and every decision turn, or None if Meko does not list
-    them. A conversation that cannot be read is counted: its decisions then have no turn."""
+    """The withdrawals that ``trust``'s keys signed, and every decision turn in the bank's own datapack, or
+    None if Meko does not list them. A conversation that cannot be read is counted: its decisions then have
+    no turn."""
     key, public = new_key()
     reader = Exchange(str(gateway.datapacks.patterns), str(gateway.run_id), gateway.agent_id, key,
                       {**trust, READER: public})  # fmt: skip

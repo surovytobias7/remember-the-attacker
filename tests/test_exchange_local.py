@@ -78,10 +78,11 @@ def test_each_bank_reaches_meko_over_a_connection_of_its_own(early, monkeypatch,
     assert used["bank-a"] == {"turns": 1, "memory_search": 1, "context_search": 1, "memory_add": 1}
     assert used["bank-b"] == {"turns": 2, "memory_search": 2, "context_search": 2, "memory_add": 2}
     asked = Counter(tool for tool, _ in meko.store.calls)
-    assert asked["memory_search"] == 4  # and the probe's
+    assert asked["memory_search"] == 5  # and a probe's of each bank's own datapack
     assert (asked["memory_add"], asked["conversation_add_message"], asked["artifact_put"]) == (3, 3, 3)
-    # Meko kept both banks' notes in one datapack, and gave the last decision back whole.
-    assert len(meko.store.memories[record["datapacks"]["signals"]]) == 3
+    # Meko kept each bank's notes in its own datapack, and gave the last decision back whole.
+    kept = {name: len(meko.store.memories.get(pack, ())) for name, pack in record["datapacks"].items()}
+    assert kept == {"bank-a": 1, "bank-b": 2, "patterns": 0}
     assert record["read_back"] == {"turn": True, "names_the_signers": True, "case_file": "matches"}
     assert record["degradations"] == []
     assert record["incomplete"] == ["no copy of the withdrawn pattern was planted"]  # that comes later

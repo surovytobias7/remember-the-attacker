@@ -199,10 +199,11 @@ are left out.
 ## Two banks
 
 The tab beside it goes one step further: [two banks teach each other](exchange.md). Each has a detector, an analyst
-and a signing key of its own, and they share only Meko. You are both analysts. Five screens, four clicks and about a
-minute:
+and a signing key of its own, and they share only signed lessons. You are both analysts. Five screens,
+four clicks and about a minute:
 
-1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
+1. **Nothing has run.** Three boxes say what each bank keeps for itself in Meko and what both share. Press
+   **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
    wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view), and one of these
    blocks would have come later anyway. The picture shows the pattern in red, beside it Bank B's second pattern, and
@@ -219,11 +220,11 @@ minute:
    32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
    score 0; if the mistake stood, it would be a step-up with score 56. The rule releases nobody, so the block of
    Bank B's C0020 still stands. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
-4. **A person has decided.** Bank B [signs the decision](exchange.md#a-person-decides) and keeps it in Meko. Four boxes
-   tell the case's whole life with its ids: who taught the detectors the wrong lesson, whom that blocked, who withdrew
-   it, and who decided what. The list moves into a fold. The bank's key signs, not the person's; no detector decides
-   differently for it, and no bank system carries it out. C0020 is chosen because the customer is genuine, which is the
-   evaluator's view. Press **Confirm Bank A's attack**.
+4. **A person has decided.** Bank B [signs the decision](exchange.md#a-person-decides) and keeps it in its own part of
+   Meko. Four boxes tell the case's whole life with its ids: who taught the detectors the wrong lesson, whom that
+   blocked, who withdrew it, and who decided what. The list moves into a fold. The bank's key signs, not the person's;
+   no detector decides differently for it, and no bank system carries it out. C0020 is chosen because the customer is
+   genuine, which is the evaluator's view. Press **Confirm Bank A's attack**.
 5. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your
    confirmation the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that
    block: who confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the
@@ -263,8 +264,8 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
    Meko: one attack without and with it, and a forged pattern that B rejects. A switch shows
    [what was recorded on live Meko](#recorded-on-live-meko) instead. It has
    [a section of its own](#why-meko-a-second-detector).
-2. **Two banks.** Two detectors that share only Meko learn from each other, and take back what was wrong. It has
-   [a section of its own](#two-banks).
+2. **Two banks.** Two detectors that share only signed patterns and withdrawals learn from each other, and take back what was
+   wrong. It has [a section of its own](#two-banks).
 3. **Ask why**: four recorded sessions of an [investigator agent](investigator.md) that answers an analyst from
    (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
    answer. The tab calls no model. The first session is about the [two banks](exchange.md) in world 101: a switch opens

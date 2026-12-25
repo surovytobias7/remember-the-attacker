@@ -7,7 +7,8 @@ somebody plants again. It is a run outside the study in the frame of ``rta.detec
 traffic pool of its own, new datapacks, a dry run that counts the calls, its log lines.
 
 **Two processes.** Each bank's detector is an operating-system process with a key, a run id, gateways and a
-connection to Meko of its own (:func:`seated`). They share the two datapacks and the Meko account. The parent
+connection to Meko of its own (:func:`seated`). They share the Meko account and one datapack, for the signed
+patterns and withdrawals; each bank has another of its own for the rest (:func:`open_packs`). The parent
 process hands each its customers' events and its analyst's words, one at a time, as it does offline, so one
 detector works while the other waits. It also exchanges the public keys, watches when a memory shows up
 (:class:`Watch`), and is the somebody who plants the copy. In the dry run the detectors reach the parent's
@@ -23,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import suppress
@@ -67,18 +69,20 @@ from rta.freeze import REPEAT_ALLOCATIONS
 from rta.memory import Datapacks, MekoError, MemoryHit, WritesInDoubt
 from rta.memory.gateway import InDoubt, MekoAttempt, in_doubt_of
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
+from rta.memory.pack_names import pack_prefix
 from rta.world.generator import dumps_json
 
 NAME = "exchange"
 WORLD = f"{NAME}/seed-{SEED}/no-reuse/live"
+BANKS = (A, B)
+SHARED_PACK = "patterns"  # the datapack of both; each bank's own has the bank's name
 LIVE = Kind(
-    NAME, f"{NAME}-{SEED}", WORLD, ("signals", "patterns"),
+    NAME, f"{NAME}-{SEED}", WORLD, (*BANKS, SHARED_PACK),
     {"seed": SEED, "variant": KIND, "memory": "exchange", "agents": "rules"},
     series=(WORLD,),  # a complete run is never run again
 )  # fmt: skip
-BANKS = (A, B)
 PARENT = "run"  # in the counts: what the parent process itself asks Meko
-WATCHER, SOMEBODY = "watcher", "somebody"  # its two agents
+PROBER, WATCHER, SOMEBODY = "prober", "watcher", "somebody"  # its agents
 
 # Of January, each run of the live replication (docs/live-january.md) and how many worlds it has.
 JANUARY = {"turns": 273, "memory_search": 273, "context_search": 273, "memory_add": 275}
@@ -479,6 +483,29 @@ async def run_exchange(
     return await guarded(LIVE, body_of(told, dry), out, backend, dry["allocation"], options, refuse=True)
 
 
+async def open_packs(run: Run) -> tuple[dict[str, Datapacks], Datapacks]:
+    """The run's three new datapacks, probed: what each bank's gateways reach, and what somebody reaches who
+    has only the shared one."""
+    log, probes = run.backend.log(), run.record["probes"]
+    made = await live.make_datapacks(
+        run.backend, run.run_id, pack_prefix(run.run_id), log, run.kind.packs, run.record
+    )
+    packs = {name: Datapacks(made[name], made[SHARED_PACK]) for name in BANKS}
+    run.places = {**{name: (packs[name], "signals") for name in BANKS}, SHARED_PACK: (packs[A], "patterns")}
+    for name in BANKS:
+        gateway = run.gateways[f"{PROBER} of {name}"] = run.backend.open(
+            f"rta-{PROBER}", run.run_id, packs[name], run_caps=run.allocation, pool=NAME
+        )
+        probes[name] = {}
+        await live.probe(
+            gateway, ("signals", "patterns") if name == A else ("signals",), probes[name],
+            keep=lambda _: log.probes(run.run_id, probes),
+        )  # fmt: skip
+    # A gateway names two datapacks. Its second one here was never made, and nothing calls it.
+    never_made = uuid.uuid5(uuid.NAMESPACE_URL, f"rta-unused-signals/{run.run_id}")
+    return packs, Datapacks(never_made, made[SHARED_PACK])
+
+
 def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
     """``dry``: the same run on FakeMeko, whose counts split the allocation, and to compare with."""
 
@@ -488,14 +515,15 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
         caps = shares(run.allocation, dry["needs"]) if dry else {key: dict(run.allocation) for key in ids}
         run.allocation, whole = caps[PARENT], run.allocation  # the parent's own gateways
         record["run_ids"], record["until"] = ids, told.until
-        await run.open((WATCHER,), prober=WATCHER)
+        packs, shared_only = await open_packs(run)
         for name in BANKS:  # no call goes through these: they find a dead process's writes in doubt
             run.gateways[f"writes of {name}"] = run.backend.open(
-                f"rta-{SOMEBODY}", ids[name], run.datapacks, run_caps=whole, pool=NAME
+                f"rta-{SOMEBODY}", ids[name], packs[name], run_caps=whole, pool=NAME
             )
-        run.gateways[SOMEBODY] = run.backend.open(
-            SOMEBODY, run.run_id, run.datapacks, run_caps=caps[PARENT], pool=NAME
-        )
+        for agent, called in ((WATCHER, f"rta-{WATCHER}"), (SOMEBODY, SOMEBODY)):
+            run.gateways[agent] = run.backend.open(
+                called, run.run_id, shared_only, run_caps=caps[PARENT], pool=NAME
+            )
         watch = Watch(run.gateways[WATCHER], run.window.clock, run.window.sleep)
         plans = {name: replace(plan(told.world, name, told.wrong, True), whole=True) for name in BANKS}
         owner = bank(told.wrong.account_id)
@@ -516,7 +544,7 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
             for name in BANKS:
                 window, backend = run.window, run.backend
                 seat = Seat(
-                    backend.settings, ids[name], run.datapacks, caps[name], window.settle_seconds,
+                    backend.settings, ids[name], packs[name], caps[name], window.settle_seconds,
                     window.stop, backend.dry_dir, window.clock() if backend.dry_dir else None,
                 )  # fmt: skip
                 sides[name] = Seated(plans[name], seat, shared)
@@ -533,7 +561,7 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
         results = {name: result for name, (result, _) in found.items()}
         record["processes"] = len({pid for _, pid in found.values()})
 
-        record["read_back"] = await _read_back(run, ids[bank_of(told)], told.until)
+        record["read_back"] = await _read_back(run, packs[bank_of(told)], ids[bank_of(told)], told.until)
         answered = await run.counted()
         record["degradations"] += [
             {**d, "agent": f"{d['agent']} of {name}"}
@@ -586,11 +614,11 @@ def _sum_waits(record: dict[str, Any], shared: Shared) -> None:
         record["waits"][name] = round(sum(w.get(name, 0) for w in shared.waits.values()), 3)
 
 
-async def _read_back(run: Run, run_id: str, event_id: str) -> dict[str, Any]:
+async def _read_back(run: Run, packs: Datapacks, run_id: str, event_id: str) -> dict[str, Any]:
     """Whether Meko gives back the decision of the story, whole, and its case file with the right bytes."""
     try:
         run.gateways["reader"] = run.backend.open(  # one that no used-up budget has stopped
-            f"rta-{WATCHER}", run.run_id, run.datapacks, run_caps=run.allocation, pool=NAME
+            f"rta-{WATCHER}", run.run_id, packs, run_caps=run.allocation, pool=NAME
         )
         found = await stored(run.gateways["reader"], run_id, event_id)
     except MekoError:
@@ -693,6 +721,8 @@ def _missing(
         turns["case_files"] += result.stats["case_files"]["made"] - result.stats["case_files"]["stored"]
         listings.update({k: result.stats["exchange"][k] for k in ("listings", "listings_unread")})
         listings["withdrawals"] += len(result.stats["exchange"]["withdrawals_not_in_meko"])
+    # The frame takes one probe search off for the signals; here each bank's own datapack had one.
+    answered = {**answered, "memory_search": answered["memory_search"] - (len(BANKS) - 1)}
     lines = _incomplete(SimpleNamespace(stats=asked), answered, record["degradations"])  # type: ignore[arg-type]
     for n, words in (
         (listings["listings_unread"], f"of {listings['listings']} listings of the withdrawals not read"),

@@ -23,13 +23,15 @@ TITLE, SMALL = 15, 12.5  # font sizes
 CHAR = 0.52  # a generous average width of a character, in font sizes, for the check that a text fits
 
 DESCRIPTION = (
-    "Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank, "
-    "events go to four channel agents, one each for login, device, transaction and support, which "
-    "write signals to Meko and are told of the patterns that code verified. A decider searches Meko, "
-    "code checks every hit, and each case update is logged there as a turn. An analyst confirms an "
-    "attack, which becomes a pattern signed with the bank's own key, or takes a mistake back with a "
-    "signed withdrawal. Exact identifiers stay in the bank. Below Meko an investigator agent, which "
-    "can only read, answers the question why."
+    "Two banks, A and B, side by side, with Meko between them. Meko holds three separate datapacks: "
+    "one of bank A's own, one of bank B's own, and one that both share. In each bank, events go to four "
+    "channel agents, one each for login, device, transaction and support, which write signals to the "
+    "bank's own datapack and are told of the patterns that code verified. A decider searches the bank's "
+    "own datapack and the shared one, code checks every hit, and each case update is logged in the "
+    "bank's own as a turn. An analyst confirms an attack, which becomes a pattern signed with the bank's "
+    "own key, or takes a mistake back with a signed withdrawal. Only these signed statements go to the "
+    "shared datapack. Exact identifiers stay in the bank. Below Meko an investigator agent, which can "
+    "only read, answers the question why."
 )
 
 STYLE = """
@@ -95,9 +97,10 @@ def _bank(name: str, x: float, meko: float) -> list[str]:
     out += [_arrow((middle, 134), (middle, 152)), _arrow((middle, 238), (middle, 256))]
     inside, gap = (near - 14, meko - 6) if meko > x else (near + 14, meko + 6)
     out += [_arrow((inside, 302), (gap, 302))]
-    # The decider searches and logs; the agents write signals and get the patterns that code verified.
+    # In the bank's own datapack the agents write signals, and the decider searches them and logs turns.
     start = inside + 6 if meko > x else inside - 6
-    out += [_arrow((start, y), (gap, y), both=True) for y in (94, 198)]
+    out += [_arrow((start, y), (gap, y), both=True) for y in (94, 178)]
+    out += [_arrow((meko, 230), (start, 230))]  # of the shared patterns the decider only reads
     return out
 
 
@@ -106,16 +109,16 @@ def draw() -> str:
     out = [_rect("page", 0.5, 0.5, WIDTH - 1, HEIGHT - 1, 12)]
     out += _bank("Bank A", 16, left) + _bank("Bank B", 534, right)
     out += [_rect("meko", left, 16, right - left, 326)]
-    out += [_text((left + right) / 2, 40, "Meko: shared memory", "title", right - left - 8)]
-    for i, (title, *lines) in enumerate(
-        (
-            ("Signals", "what an agent noticed"),
-            ("Decision turns", "each case update and why"),
-            ("Signed patterns", "a confirmed attack's steps"),
-            ("Signed withdrawals", "“that was a mistake”"),
-        )
+    out += [_text((left + right) / 2, 40, "Meko: three datapacks", "title", right - left - 8)]
+    half = (right - left - 27) / 2
+    for i, name in enumerate(("A's own", "B's own")):
+        x = left + 9 + i * (half + 9)
+        out += _box(x, 54, half, 136, name, "signals,", "decisions", "and why,", "case files", kind="cell")
+    out += [_text((left + right) / 2, 213, "Shared by both", "title", right - left - 8)]
+    for i, (title, line) in enumerate(
+        (("Signed patterns", "a confirmed attack's steps"), ("Signed withdrawals", "“that was a mistake”"))
     ):
-        out += _box(left + 9, 54 + 71 * i, right - left - 18, 63, title, *lines, kind="cell")
+        out += _box(left + 9, 222 + 57 * i, right - left - 18, 51, title, line, kind="cell")
     out += _box(left, 372, right - left, 62, "Investigator", "answers “why?”, only reads")
     out += [_arrow(((left + right) / 2, 342), ((left + right) / 2, 366))]
     body = "\n".join(out)

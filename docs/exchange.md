@@ -30,7 +30,7 @@ that names A's as its parent: signer, run, number and a hash of the content. B's
 so it stays valid when A withdraws the parent. The trace then says so.
 
 **Withdrawal.** A signed statement names the pattern by its hash and says when and why. There are two fixed reasons
-(genuine customer, wrong events), because free text could name a customer. The statement goes into the patterns
+(genuine customer, wrong events), because free text could name a customer. The statement goes into the shared
 datapack. A search returns only three memories, so a detector lists the whole datapack (`memory_get_all`) before
 anything recalled can count, and looks past up to 20 withdrawn patterns, copies, statements and patterns of an unknown
 signer in a search. An open case loses the pattern at its next event: the agents look at it again without the pattern.
@@ -43,6 +43,19 @@ pattern counts for the others.
 **What the trace shows.** For each recalled pattern: its signer, its confirmation, its parents and what became of them,
 and who withdrew it, when and why. The decision turn on Meko holds the same for each pattern that counted. A pattern
 holds no device, payee, phone number, customer or event.
+
+## What each bank can read
+
+| Datapack in Meko | What is in it | Who opens it |
+|---|---|---|
+| Bank A's own | its signals, decision turns and case files, and what its analyst decides | Bank A |
+| shared | the signed patterns and withdrawals, and whatever somebody plants there | both banks |
+| Bank B's own | as Bank A's | Bank B |
+
+No program of one bank gets the address of the other's own datapack. A [test](../tests/test_exchange_packs.py) looks at
+every call of the detectors, the review list and the person's decision. A signed pattern still shows the other bank an
+attack's steps, when they were confirmed, and whose detector says so. The [investigator](investigator.md) was asked its
+question before, when both banks used the same two datapacks.
 
 ## The whole decision in Meko
 
@@ -70,22 +83,23 @@ A withdrawal stops a pattern, but whoever it blocked stays blocked until a perso
 uv run rta exchange --review
 ```
 
-Each bank reads its own complete decision turns from Meko and finds every case in which the withdrawn pattern counted, by
-the pattern's hash. The detector's own code scores these decisions again without it. From the two actions a fixed rule
+Each bank reads its complete decision turns from its own datapack and finds every case in which the withdrawn pattern
+counted, by its hash. The detector's own code scores these decisions again without it. From the two actions a fixed rule
 advises: release (with or without one more proof), lower to a hold, keep because other reasons are enough, or look again.
-It releases nobody. A turn names no customer: each bank finds its own in its case list.
+A turn names no customer: each bank finds its own in its case list.
 
 **In world 101 the mistake touched five customers.** Two are blocks that would have been holds. Three stay as they are:
 their cases were blocked without it, too. A pattern derived from the mistake counted in two of these, and in the cases of
 five more customers, only for a look.
 
 **This example is chosen.** In 5 of the 20 development worlds, the same in both kinds, such a mistake changed what a case
-comes to: 6 of the 16 cases that it touched, 4 of them of genuine customers (`--review --count`,
+comes to: 6 of the 17 cases that it touched, 4 of them of genuine customers (`--review --count`,
 [numbers](results/exchange-review.json)).
 
-**What it cannot say.** The score is that of a replay without the mistake in 57 of 60 decisions. In the others the search
-would have found another pattern, or no case would have been open. The list says if a turn is missing, doubled or
-inconsistent. No detector's turn is signed: a forged one can make the advice wrong.
+**What it cannot say.** The score is that of a replay without the mistake in 63 of 66 decisions. In the others the search
+would have found another pattern, or no case would have been open. No detector's turn is signed: a forged one can make the
+advice wrong. A case for a look is missing if its pattern came from the mistake over one that only the other bank used: 3
+such cases in 2 of the 40 worlds.
 
 ## A person decides
 
@@ -107,9 +121,9 @@ can also release an attacker. We chose C0020 because the customer is genuine, wh
 ## The live run
 
 The story can run on live Meko once, up to the attack that it is about. Each bank's detector is an operating-system
-process with a key, a run id and a connection to Meko of its own. They share the Meko account and two datapacks. One
-works while the other waits, because every event has its place in time. The run also measures how long after its write a
-pattern and the withdrawal show up in a listing and in a search.
+process with a key, a run id and a connection to Meko of its own. They share the Meko account and one datapack. Each has
+another of its own, so the run makes three. One works while the other waits, because every event has its place in time.
+The run also measures how long after its write a pattern and the withdrawal show up in a listing and in a search.
 
 After each write, also the other bank's, a detector waits 14 seconds before it reads, as in every live run of the
 project. If the listing is still late, the withdrawn pattern counts until a listing holds the withdrawal.
@@ -172,29 +186,28 @@ Returning attackers caught before the harm, of 120, and genuine customers flagge
 | | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
 |---|---|---|---|---|
 | each detector alone | 96 | 51 | 46 | 51 |
-| one way, A to B | 97 | 52 | 51 | 52 |
-| one way, B to A | 96 | 52 | 49 | 51 |
-| **exchange** | **99** | **54** | **58** | **53** |
+| one way, A to B | 99 | 53 | 53 | 53 |
+| one way, B to A | 97 | 53 | 51 | 52 |
+| **exchange** | **100** | **55** | **58** | **54** |
 | a plain list for Meko | 100 | 55 | 59 | 54 |
 | one detector for both banks | 111 | 84 | 59 | 83 |
-| exchange with a wrong confirmation | 100 | 56 | 59 | 55 |
-| the same, withdrawn and planted again | 99 | 54 | 58 | 53 |
+| exchange with a wrong confirmation | 101 | 57 | 59 | 56 |
+| the same, withdrawn and planted again | 100 | 55 | 58 | 54 |
 
 **What counts against the idea**, by the rule:
 
-- **It flags more genuine customers** than the detectors alone: 54 against 51, and 53 against 51.
+- **It flags more genuine customers** than the detectors alone: 55 against 51, and 54 against 51.
 - **It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk reset (playbook
-  A5): 2 of 4 in the normal worlds and 11 of 12 in the others. In the normal worlds the exchange also loses 1 attack
-  that a detector catches alone.
-- **It need not be Meko.** With a plain list that both can read it is one more catch in each kind. What helps is *a*
-  shared store.
+  A5): 2 of 4 in the normal worlds and 11 of 12 in the others.
+- **It need not be Meko.** With a plain list that both can read it is as many catches in the normal worlds and one more in
+  the others. What helps is *a* shared store.
 - **One detector for both banks catches more**, 111 and 59. It also flags 84 and 83 genuine customers, and it needs both
   banks' customers in one place.
 
-**The withdrawal does what it should.** 37 of the 40 worlds have a wrong confirmation, and 34 go on after its
-withdrawal. After the time of its withdrawal 23 genuine customers are flagged in each kind if it stands, and 20 if it is
+**The withdrawal does what it should.** 37 of the 40 worlds have a wrong confirmation, and 36 go on after its
+withdrawal. After the time of its withdrawal 25 genuine customers are flagged in each kind if it stands, and 22 if it is
 withdrawn, as many as without the mistake. No case update counts the pattern any more, also not the planted copy; if it
-stands, 86 and 97 do.
+stands, 89 and 100 do.
 
 **What was changed after the first count.** A search returns three memories. In the first count, patterns that could not
 count took places among them: withdrawn ones and their copies, and in the one-way rows the patterns of the bank that is
@@ -202,9 +215,17 @@ not trusted there. They hid good patterns. Now a search looks past both, and eve
 without reuse one way went from 50 to 51 and from 46 to 49, and the row "withdrawn" from 46 to 58; in the normal worlds
 "withdrawn" went from 97 to 99. No other number of the table changed.
 
+**What changed with a datapack for each bank.** Until then both banks wrote to the same two datapacks. A search for
+signals returns the few best, and signals of the other bank, which can never count, took places among them. With a
+datapack of its own a bank finds more of its own signals. In the row "exchange" 111 of 62,515 scores went up and none went
+down: one more attack is caught (normal worlds, 99 before), and one more genuine customer is flagged in each kind (54 and
+53 before). One way went from 97 to 99 and from 96 to 97, and without reuse from 51 to 53 and from 49 to 51. That the new
+layout stays whatever the numbers say was [written down before the
+count](protocol-changes/2026-12-25-t3-own-datapacks.md).
+
 **The example** that `rta exchange` tells is the one of the rule below: world 101, W2-03. (In the first count it was
 world 100, W2-06. That detector catches the attack alone too, and missed it one way only because of the hidden
-patterns.) Only 5 attacks fit, all in the worlds without reuse, and 4 of them the detector misses alone. In none of
+patterns.) Only 4 attacks fit, all in the worlds without reuse, and the detector misses all 4 alone. In none of
 these 4 did the other bank stop its own attack with the first bank's pattern: the pattern counted later in that case, or
 at the harm itself. The told example also rests partly on the mistake: the withdrawn pattern is one of the two parents
 of the pattern that stops the attack.
@@ -241,10 +262,12 @@ that may have been withdrawn.
 
 ## What this does not cover
 
-- **Privacy between the banks.** Both write to the same two datapacks, so each can read what the other stored: signals,
-  decision turns and case files. They name no customer, but show cases, scores and when things happened. A detector never
-  counts the other bank's signals, so real banks would share only the patterns and the withdrawals, and keep the rest in
-  a datapack of their own. We have not built that.
+- **Two Meko accounts.** Here one account holds all three datapacks, so what keeps the banks apart is which address each
+  program gets, not an access right. Real banks would have an account each, and one would [invite the
+  other](https://docs.mekodata.ai/use-meko/datapacks/#share-a-datapack) to the shared datapack only. As we read Meko's
+  documentation, a member finds another member's memory only [after it was
+  promoted](https://docs.mekodata.ai/concepts/memory/), so the exchange would have to change for that. We have not tried
+  it.
 - **Somebody deletes or overwrites the withdrawal.** For a detector that starts later, the pattern then counts.
 - **Somebody fills the datapack.** The listing gets slow and uses up the quota, which switches the patterns off. More
   than 20 copies of a withdrawn pattern, or three unsigned memories, can also fill a search.

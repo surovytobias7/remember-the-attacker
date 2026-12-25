@@ -49,7 +49,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from rta.config import MekoMode, Settings
 from rta.detect import live, preflight, replication, tuning
@@ -334,6 +334,9 @@ class Run:
     window: Window
     record: dict[str, Any]
     datapacks: Any = None
+    # Where each datapack of the kind is, for a kind that has others than the signals and the patterns: the
+    # datapacks of a gateway that reaches it, and which of the gateway's two it is.
+    places: Mapping[str, tuple[Any, Literal["signals", "patterns"]]] | None = None
     gateways: dict[str, MemoryGateway] = field(default_factory=dict)
     handed: bool = False  # set when the body hands the gateways to a replay, which closes them
 
@@ -366,12 +369,13 @@ class Run:
         """How many memories Meko says each datapack holds after the run (None if it does not say): the
         run's own writes and what Meko extracted from the logged turns by then."""
         counts: dict[str, int | None] = dict.fromkeys(self.kind.packs)
+        places = self.places or {pack: (self.datapacks, pack) for pack in self.kind.packs}
         with contextlib.suppress(MekoError):
-            async with self.backend.open(
-                "rta-setup", self.run_id, self.datapacks, run_caps=self.allocation, pool=self.kind.name
-            ) as gateway:
-                for pack in self.kind.packs:
-                    counts[pack] = await gateway.count_memories(pack)
+            for pack, (datapacks, which) in places.items():
+                async with self.backend.open(
+                    "rta-setup", self.run_id, datapacks, run_caps=self.allocation, pool=self.kind.name
+                ) as gateway:
+                    counts[pack] = await gateway.count_memories(which)
         return counts
 
 

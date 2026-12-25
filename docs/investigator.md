@@ -91,8 +91,9 @@ It will be asked once, on FakeMeko, and that session is published whatever it sa
 
 ## On live Meko
 
-**Not run yet.** Question 4 can be asked once more about the exchange's [live run](exchange.md#the-live-run), on the two
-datapacks of that run. It needs that run complete, and the owner's yes.
+**Not run yet.** Question 4 can be asked once more about the exchange's [live run](exchange.md#the-live-run). It then
+reads Bank B's own datapack of that run and the one that [both banks share](exchange.md#what-each-bank-can-read). It needs
+that run complete, and the owner's yes.
 
 1. The dry run on FakeMeko. It calls no model, makes eight fixed lookups and prints the most that a live run may spend:
    30 context searches, 10 memory searches and 10 knowledge-base searches. It stores no memory.

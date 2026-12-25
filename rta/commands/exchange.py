@@ -211,7 +211,7 @@ def _print_run(record: Mapping[str, Any], *, live: bool) -> None:
         print(f"it took {record['minutes']} minutes")
     else:
         print(f"a live run would take about {record['live_minutes']} minutes")
-    print(f"in the portal: datapacks {' and '.join(record['datapack_names'].values())}")
+    print(f"in the portal: datapacks {', '.join(record['datapack_names'].values())}")
     print("One chosen development world with rules agents: not a result of the study.")
     print(f"written to {record['directory']}")
 

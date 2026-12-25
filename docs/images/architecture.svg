@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="770" height="450" viewBox="0 0 770 450" role="img" aria-labelledby="title desc">
 <title id="title">How two banks share a memory</title>
-<desc id="desc">Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank, events go to four channel agents, one each for login, device, transaction and support, which write signals to Meko and are told of the patterns that code verified. A decider searches Meko, code checks every hit, and each case update is logged there as a turn. An analyst confirms an attack, which becomes a pattern signed with the bank's own key, or takes a mistake back with a signed withdrawal. Exact identifiers stay in the bank. Below Meko an investigator agent, which can only read, answers the question why.</desc>
+<desc id="desc">Two banks, A and B, side by side, with Meko between them. Meko holds three separate datapacks: one of bank A's own, one of bank B's own, and one that both share. In each bank, events go to four channel agents, one each for login, device, transaction and support, which write signals to the bank's own datapack and are told of the patterns that code verified. A decider searches the bank's own datapack and the shared one, code checks every hit, and each case update is logged in the bank's own as a turn. An analyst confirms an attack, which becomes a pattern signed with the bank's own key, or takes a mistake back with a signed withdrawal. Only these signed statements go to the shared datapack. Exact identifiers stay in the bank. Below Meko an investigator agent, which can only read, answers the question why.</desc>
 <style>
   .page { fill: #ffffff; stroke: #d0d7de }
   .box { fill: #f6f8fa; stroke: #8c959f }
@@ -47,7 +47,8 @@
 <path class="line" d="M126 238 L126 256" marker-end="url(#head)"/>
 <path class="line" d="M222 302 L279 302" marker-end="url(#head)"/>
 <path class="line" d="M228 94 L279 94" marker-end="url(#head)" marker-start="url(#head)"/>
-<path class="line" d="M228 198 L279 198" marker-end="url(#head)" marker-start="url(#head)"/>
+<path class="line" d="M228 178 L279 178" marker-end="url(#head)" marker-start="url(#head)"/>
+<path class="line" d="M285 230 L228 230" marker-end="url(#head)"/>
 <rect class="page" x="534" y="16" width="220" height="418" rx="12"/>
 <text class="title" x="644" y="40" text-anchor="middle">Bank B</text>
 <rect class="box" x="548" y="54" width="192" height="80" rx="8"/>
@@ -69,21 +70,29 @@
 <path class="line" d="M644 238 L644 256" marker-end="url(#head)"/>
 <path class="line" d="M548 302 L491 302" marker-end="url(#head)"/>
 <path class="line" d="M542 94 L491 94" marker-end="url(#head)" marker-start="url(#head)"/>
-<path class="line" d="M542 198 L491 198" marker-end="url(#head)" marker-start="url(#head)"/>
+<path class="line" d="M542 178 L491 178" marker-end="url(#head)" marker-start="url(#head)"/>
+<path class="line" d="M485 230 L542 230" marker-end="url(#head)"/>
 <rect class="meko" x="285" y="16" width="200" height="326" rx="8"/>
-<text class="title" x="385" y="40" text-anchor="middle">Meko: shared memory</text>
-<rect class="cell" x="294" y="54" width="182" height="63" rx="8"/>
-<text class="title" x="385" y="82" text-anchor="middle">Signals</text>
-<text class="small" x="385" y="101" text-anchor="middle">what an agent noticed</text>
-<rect class="cell" x="294" y="125" width="182" height="63" rx="8"/>
-<text class="title" x="385" y="153" text-anchor="middle">Decision turns</text>
-<text class="small" x="385" y="172" text-anchor="middle">each case update and why</text>
-<rect class="cell" x="294" y="196" width="182" height="63" rx="8"/>
-<text class="title" x="385" y="224" text-anchor="middle">Signed patterns</text>
-<text class="small" x="385" y="243" text-anchor="middle">a confirmed attack's steps</text>
-<rect class="cell" x="294" y="267" width="182" height="63" rx="8"/>
-<text class="title" x="385" y="295" text-anchor="middle">Signed withdrawals</text>
-<text class="small" x="385" y="314" text-anchor="middle">“that was a mistake”</text>
+<text class="title" x="385" y="40" text-anchor="middle">Meko: three datapacks</text>
+<rect class="cell" x="294" y="54" width="86.5" height="136" rx="8"/>
+<text class="title" x="337.25" y="93" text-anchor="middle">A's own</text>
+<text class="small" x="337.25" y="112" text-anchor="middle">signals,</text>
+<text class="small" x="337.25" y="129" text-anchor="middle">decisions</text>
+<text class="small" x="337.25" y="146" text-anchor="middle">and why,</text>
+<text class="small" x="337.25" y="163" text-anchor="middle">case files</text>
+<rect class="cell" x="389.5" y="54" width="86.5" height="136" rx="8"/>
+<text class="title" x="432.75" y="93" text-anchor="middle">B's own</text>
+<text class="small" x="432.75" y="112" text-anchor="middle">signals,</text>
+<text class="small" x="432.75" y="129" text-anchor="middle">decisions</text>
+<text class="small" x="432.75" y="146" text-anchor="middle">and why,</text>
+<text class="small" x="432.75" y="163" text-anchor="middle">case files</text>
+<text class="title" x="385" y="213" text-anchor="middle">Shared by both</text>
+<rect class="cell" x="294" y="222" width="182" height="51" rx="8"/>
+<text class="title" x="385" y="244" text-anchor="middle">Signed patterns</text>
+<text class="small" x="385" y="263" text-anchor="middle">a confirmed attack's steps</text>
+<rect class="cell" x="294" y="279" width="182" height="51" rx="8"/>
+<text class="title" x="385" y="301" text-anchor="middle">Signed withdrawals</text>
+<text class="small" x="385" y="320" text-anchor="middle">“that was a mistake”</text>
 <rect class="box" x="285" y="372" width="200" height="62" rx="8"/>
 <text class="title" x="385" y="399.5" text-anchor="middle">Investigator</text>
 <text class="small" x="385" y="418.5" text-anchor="middle">answers “why?”, only reads</text>

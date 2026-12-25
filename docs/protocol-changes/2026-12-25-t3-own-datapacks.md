@@ -26,3 +26,17 @@ of both banks.
   owner's decision.
 - Scores, weights, cutoffs, the rule of the count and the choice of the example stay as they are. If the example no
   longer fits its rule, the rule chooses another one.
+
+**What came out,** on the 20 development worlds in both kinds, rules agents and FakeMeko. Nothing broke. In the row
+"exchange" 111 of 62,515 scores went up and none went down. Six decisions became a hold instead of a step-up: one attack
+more is caught in the normal worlds (99, now 100; without reuse still 58), and one genuine customer more is flagged in
+each kind (54, now 55; 53, now 54). World 105 now has another wrong confirmation by the same rule, because its first
+genuine customer who is flagged is another one. The example is the same. In two worlds the review list names three cases
+fewer among those only for a look, because the bank no longer sees that a pattern came from the mistake over one that only
+the other bank used. All numbers: [the count](../exchange.md#does-it-help).
+
+**The live run** makes three datapacks instead of two and asks for one memory search more: 98 turns, 100 memory searches,
+105 context searches and 104 memory writes in the dry run. It has not run on live Meko.
+
+**What stays in the old layout:** the memory that the [investigator's](../investigator.md) questions 4 and 5 read.
+Question 4 was asked when both banks used the same two datapacks, and its recorded session is not changed.

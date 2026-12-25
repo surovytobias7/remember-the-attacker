@@ -17,14 +17,13 @@ from rta.detect.exchange import WITHDRAWN
 from rta.detect.exchange_count import ALONE, EXCHANGE, WRONG, replay
 from rta.detect.exchange_process import Together, together
 from rta.detect.exchange_record import Stored, stored
-from rta.detect.exchange_world import RUNS, A, B, Wrong, bank, genuine, in_order, wrong_confirmation
+from rta.detect.exchange_world import PACKS, RUNS, A, B, Wrong, bank, genuine, in_order, wrong_confirmation
 from rta.detect.features import epoch
 from rta.detect.noreuse import CUTOFF, World
 from rta.detect.pipeline import RunResult
 from rta.detect.recall_report import evidence_at
 from rta.detect.second import read
 from rta.memory import MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 # The example of the count (docs/results/exchange.json; a test compares).
 KIND, SEED, CAMPAIGN = "no_reuse", 101, "W2-03"
@@ -196,7 +195,7 @@ def run_whole() -> tuple[Story, dict[str, int], Stored | None]:
 
     async def go() -> tuple[Story, dict[str, int], Stored | None]:
         story, done = await _run(whole=True)
-        reader = MemoryGateway(done.store, FAKE_DATAPACKS, agent_id="rta-reader", run_id="reader")
+        reader = MemoryGateway(done.store, PACKS[story.learner], agent_id="rta-reader", run_id="reader")
         found = await stored(reader, RUNS[story.learner], story.stopped.decision["event_id"])
         return story, done.processes, found
 

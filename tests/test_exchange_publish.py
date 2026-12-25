@@ -23,7 +23,7 @@ def memory(n: int) -> str:
     return f"{n:08x}-1111-5222-8333-abcdefabcdef"
 
 
-PACKS = {"signals": memory(900), "patterns": memory(901)}
+PACKS = {"bank-a": memory(900), "bank-b": memory(902), "patterns": memory(901)}
 KEYS = {"bank-a": "ab12" * 16, "bank-b": "cd34" * 16}
 RECORD: dict[str, Any] = {
     "run_id": RUN_ID, "seed": 101, "variant": "no_reuse", "memory": "exchange", "agents": "rules",

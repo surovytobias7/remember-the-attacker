@@ -12,6 +12,9 @@ the first event of the attack :data:`~rta.detect.exchange_story.CAMPAIGN` at whi
 it. The attack was chosen earlier, by the rule in docs/exchange.md, before there was an investigator for it.
 
 The investigator reads as somebody of that bank: it holds the two public keys and nothing private.
+
+**The layout** is that of the day the question was asked: both banks in the same two datapacks. Since then
+each bank of the exchange has a datapack of its own (docs/exchange.md, "What each bank can read").
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from rta.detect.exchange import new_key
 from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_story import CAMPAIGN, KIND, SEED, Caught, caught
 from rta.detect.exchange_world import (
+    ONE_PAIR,
     A,
     B,
     Planter,
@@ -63,7 +67,7 @@ class Replayed:
 
 async def replayed() -> Replayed:
     world = read(KIND, SEED)
-    wrong = wrong_confirmation(world, (await replay(world, EXCHANGE)).sides)
+    wrong = wrong_confirmation(world, (await replay(world, EXCHANGE, packs=ONE_PAIR)).sides)
     if wrong is None:
         raise RuntimeError("the story's world has no wrong confirmation")  # pragma: no cover
     store, keys = FakeMeko(), {name: new_key() for name in (A, B)}
@@ -71,7 +75,7 @@ async def replayed() -> Replayed:
     sides = {}
     for name in (A, B):
         what = replace(plan(world, name, wrong, True), whole=True)
-        sides[name] = await open_local(what, gateways(store, name), keys[name][0], trust)
+        sides[name] = await open_local(what, gateways(store, name, ONE_PAIR), keys[name][0], trust)
     await lockstep(world, sides, Planter(store, wrong))
     results = {name: side.result() for name, side in sides.items()}
     block = caught(world, results, next(c for c in world.truth.campaigns if c["campaign_id"] == CAMPAIGN))

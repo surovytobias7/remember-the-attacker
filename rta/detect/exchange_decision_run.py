@@ -29,11 +29,10 @@ from rta.detect.exchange_review import LOOK, NOTHING, Row, case_list, read_meko,
 from rta.detect.exchange_review_run import Reviewed, of
 from rta.detect.exchange_review_run import lines as review_lines
 from rta.detect.exchange_story import BANKS, KIND, SEED, when
-from rta.detect.exchange_world import RUNS, wrong_confirmation
+from rta.detect.exchange_world import PACKS, RUNS, wrong_confirmation
 from rta.detect.features import epoch
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.memory import MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 AGENT = "rta-analyst"  # under this name the person's turn is in Meko, beside the detector's agents
 WORLDS = (SEED, 113, 114)  # the story's, and two in which the rule itself advises to release somebody
@@ -86,11 +85,11 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     decision = D.ADVICE[row.advice] if choice == ADVICE else {RELEASE: D.RELEASE, KEEP: D.KEEP}[choice]
     seen = [why["at"], row.shown.ts, *([row.other.ts] if row.other else [])]
     said = D.sign(exchange, row, pattern, decision, max(map(epoch, seen)))
-    person = MemoryGateway(store, FAKE_DATAPACKS, agent_id=AGENT, run_id=f"{RUNS[name]}-decisions")
+    person = MemoryGateway(store, PACKS[name], agent_id=AGENT, run_id=f"{RUNS[name]}-decisions")
     if await D.log(person, *said) is None:
         raise RuntimeError("Meko took no turn, so the decision is not kept")
     reader = MemoryGateway(
-        ReadOnly(store, reads=READS | LISTING), FAKE_DATAPACKS, agent_id=AGENT, run_id=f"{RUNS[name]}-reads"
+        ReadOnly(store, reads=READS | LISTING), PACKS[name], agent_id=AGENT, run_id=f"{RUNS[name]}-reads"
     )
     held = await read_meko(reader, done.public)
     if held is None:

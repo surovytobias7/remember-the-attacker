@@ -37,7 +37,8 @@ from tests.local_meko import HOST, KEY, local_meko
 from tests.test_investigator import PIN, Cli, answer, look
 from tests.test_live_january import RECORD, move_clock
 
-EVENT, LESSON = "ev-01131", "bank-a/a-1/pattern-1"
+EVENT, LESSON = "ev-01131", "bank-a/a-1/pattern-1"  # the event is of a customer of bank B
+NOT_OPENED = "00000000-0000-4000-8000-00000000a05a"
 DECEMBER = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
 STEPS = (
     look("open_decision", EVENT),
@@ -66,7 +67,9 @@ def folder(tmp_path: Path, built: Any, **changes: Any) -> Path:
     """The folder of a completed live run of the exchange, as far as this run reads it."""
     record = {
         "run_id": "exchange-101-x", "pool": "exchange", "backend": "live", "status": "completed",
-        "datapacks": {"signals": str(FAKE_DATAPACKS.signals), "patterns": str(FAKE_DATAPACKS.patterns)},
+        # Built in the layout of the recorded session, so bank B's own is the one that both banks used then.
+        "datapacks": {"bank-a": NOT_OPENED, "bank-b": str(FAKE_DATAPACKS.signals),
+                      "patterns": str(FAKE_DATAPACKS.patterns)},
         "public_keys": dict(built.trust), "block": {"event_id": EVENT, "action": "block"},
         "read_back": {"turn": True},
     }  # fmt: skip
@@ -88,6 +91,7 @@ def client(*steps: Any) -> Any:
 
 def test_the_live_run_s_own_path_over_http_only_reads(built, frozen, tmp_path):
     source = live.source_of(folder(tmp_path, built))
+    assert str(source.datapacks.signals) != NOT_OPENED
     asked: Counter[str] = Counter()
     with local_meko(frozen, lambda tool: asked.update([tool]), built.transport) as meko:
         settings = Settings()
@@ -115,6 +119,7 @@ def test_the_live_run_s_own_path_over_http_only_reads(built, frozen, tmp_path):
     text = path.read_text("utf-8")
     packs = (str(FAKE_DATAPACKS.signals), str(FAKE_DATAPACKS.patterns))
     assert not any(private in text for private in (KEY, *packs))
+    assert NOT_OPENED not in {args.get("datapack_id") for _, args in meko.store.calls}
 
 
 def test_the_gateway_of_the_session_cannot_write(built, frozen, tmp_path):
@@ -230,7 +235,9 @@ def test_the_dry_run_calls_no_model_and_stays_below_what_a_live_run_may_spend(fr
         ({"block": {"event_id": EVENT, "action": "allow"}}, "was not blocked"),
         ({"read_back": {"turn": False}}, "did not give the decision back"),
         ({"public_keys": {}}, "does not name"),
-        ({"datapacks": {"signals": "x", "patterns": "y"}}, "does not name"),
+        ({"datapacks": {"bank-a": NOT_OPENED, "patterns": NOT_OPENED}}, "does not name"),
+        ({"datapacks": {"bank-b": "x", "patterns": "y"}}, "does not name"),
+        ({"block": {"event_id": "ev-99999", "action": "block"}}, "does not name"),
     ],
 )
 def test_only_a_complete_live_run_of_the_exchange_is_asked_about(built, tmp_path, changes, why):

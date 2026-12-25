@@ -171,7 +171,7 @@ def test_the_limits_are_the_committed_counts() -> None:
         ),
         "it is {} and {}".format(*(t["caught"]["plain_list"] for t in totals)),
         f"Only {sum(t['fits_the_example'] for t in totals)} of the 240 returning attacks fit, and"
-        f" {sum(t['fits_and_missed_alone'] for t in totals)} of them the detector misses alone",
+        f" the detector misses all {sum(t['fits_and_missed_alone'] for t in totals)} alone",
     ):
         assert text in said, text
     assert not sum(t["fits_missed_alone_and_lesson_began_with_its_own"] for t in totals)

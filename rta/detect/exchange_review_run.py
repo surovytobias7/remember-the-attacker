@@ -32,11 +32,10 @@ from rta.detect.exchange_review import (
     review,
 )
 from rta.detect.exchange_story import BANKS, KIND, SEED, when
-from rta.detect.exchange_world import RUNS, bank, genuine, wrong_confirmation
+from rta.detect.exchange_world import PACKS, RUNS, bank, genuine, wrong_confirmation
 from rta.detect.noreuse import SEEDS, World
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.memory import MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 AGENT = "rta-reviewer"
 DONE = {"allow": "allowed", "step_up": "asked for proof", "hold": "held", "block": "blocked"}
@@ -59,7 +58,7 @@ async def of(
     withdrawn: Mapping[Ref, Mapping[str, Any]] = {}
     for name, own in decisions.items():
         gateway = MemoryGateway(
-            ReadOnly(store, reads=READS | LISTING), FAKE_DATAPACKS, agent_id=AGENT, run_id=f"review-{name}"
+            ReadOnly(store, reads=READS | LISTING), PACKS[name], agent_id=AGENT, run_id=f"review-{name}"
         )
         held = await read_meko(gateway, public)
         if held is None:

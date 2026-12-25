@@ -54,6 +54,7 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     one = T.decided(st.session_state[CHOICE]) if step == 3 and st.session_state.get(CHOICE) else None
     act(step, told, one)
     if told is None:
+        kept_apart()
         st.markdown("\n".join(f"- {line}" for line in T.HOW))
         return
     if step == 3:
@@ -97,6 +98,15 @@ def act(step: int, told: T.Told | None, one: T.Finished | None) -> None:
         label, to = T.AGAIN, 1
     kind = "secondary" if to == 1 else "primary"
     button.button(label, key=f"banks-go-{to}", type=kind, on_click=step_to, args=(to,))
+
+
+def kept_apart() -> None:
+    """What each bank keeps for itself in Meko, and between them what both share."""
+    for col, (title, what) in zip(st.columns([1, 1.15, 1]), T.KEEPS, strict=True):
+        with col.container(border=True, height="stretch"):
+            st.markdown(f"**{title}**")
+            st.markdown(what)
+    st.caption(T.PARTS)
 
 
 def life(one: T.Finished) -> None:

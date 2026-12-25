@@ -21,11 +21,10 @@ from rta.detect import exchange_story as story
 from rta.detect.exchange import Ref
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
 from rta.detect.exchange_review import KEEP, LOOK, LOWER, NOTHING, PROOF, RELEASE, Held, Outcome, Own, review
-from rta.detect.exchange_world import PATTERNS, RUNS, A, B, Wrong, bank, wrong_confirmation
+from rta.detect.exchange_world import PACKS, PATTERNS, RUNS, A, B, Wrong, bank, wrong_confirmation
 from rta.detect.second import KINDS, World, read
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.memory import FakeMeko, MekoError, MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 DOCS = Path(__file__).parents[1] / "docs"
 COUNTED = json.loads((DOCS / "results" / "exchange-review.json").read_text("utf-8"))["kinds"]
@@ -55,15 +54,21 @@ def done(world: World, wrong: Wrong) -> Run:
     return asyncio.run(replay(world, WITHDRAWN, wrong, whole=True))
 
 
-def gateway(store: Any) -> MemoryGateway:
-    return MemoryGateway(store, FAKE_DATAPACKS, agent_id="rta-reviewer", run_id="review")
+Helds = dict[str, Held]  # what each bank's own datapack and the shared one hold
+
+
+def gateway(store: Any, name: str = B) -> MemoryGateway:
+    return MemoryGateway(store, PACKS[name], agent_id="rta-reviewer", run_id="review")
 
 
 @pytest.fixture(scope="module")
-def held(done: Run) -> Held:
-    found = asyncio.run(R.read_meko(gateway(done.store), done.public))
-    assert found is not None
-    return found
+def held(done: Run) -> Helds:
+    both = {}
+    for name in (A, B):
+        found = asyncio.run(R.read_meko(gateway(done.store, name), done.public))
+        assert found is not None
+        both[name] = found
+    return both
 
 
 @pytest.fixture(scope="module")
@@ -71,8 +76,8 @@ def own(done: Run) -> dict[str, dict[str, Own]]:
     return {name: R.case_list(side.pipeline.decisions) for name, side in done.sides.items()}
 
 
-def of(name: str, held: Held, own: Mapping[str, Mapping[str, Own]]) -> R.Review:
-    return review(name, held, own[name], {RUNS[name]})
+def of(name: str, held: Helds, own: Mapping[str, Mapping[str, Own]]) -> R.Review:
+    return review(name, held[name], own[name], {RUNS[name]})
 
 
 def row(found: R.Review, customer: str) -> R.Row:
@@ -84,9 +89,10 @@ def row(found: R.Review, customer: str) -> R.Row:
 
 
 def test_the_list_is_every_decision_that_the_mistake_touched_and_no_other(
-    world: World, never: Run, done: Run, held: Held, own: dict[str, dict[str, Own]]
+    world: World, never: Run, done: Run, held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
-    [lesson] = held.withdrawn
+    assert held[A].withdrawn == held[B].withdrawn
+    [lesson] = held[B].withdrawn
     without = {d["event_id"]: Outcome(d["action"], d["score"]) for d in never.decisions}
     then = {d["event_id"]: Outcome(d["action"], d["score"]) for d in done.decisions}
     for name, side in done.sides.items():
@@ -108,7 +114,7 @@ def test_the_list_is_every_decision_that_the_mistake_touched_and_no_other(
     assert {e for e, d in then.items() if d != without[e]} <= listed
 
 
-def test_each_bank_sees_its_own_customers_only(held: Held, own: dict[str, dict[str, Own]]) -> None:
+def test_each_bank_sees_its_own_customers_only(held: Helds, own: dict[str, dict[str, Own]]) -> None:
     for name in (A, B):
         found = of(name, held, own)
         assert found.rows
@@ -116,7 +122,7 @@ def test_each_bank_sees_its_own_customers_only(held: Held, own: dict[str, dict[s
         assert {bank(one.customer) for one in (*found.rows, *found.indirect)} == {name}
 
 
-def test_the_advice_in_the_story_s_world(held: Held, own: dict[str, dict[str, Own]]) -> None:
+def test_the_advice_in_the_story_s_world(held: Helds, own: dict[str, dict[str, Own]]) -> None:
     a, b = of(A, held, own), of(B, held, own)
     assert [(one.customer, one.advice) for one in b.rows] == [("C0086", LOWER), ("C0020", LOWER)]
     assert row(b, "C0020").shown.then == Outcome("block", 86)
@@ -136,7 +142,7 @@ def test_the_advice_in_the_story_s_world(held: Held, own: dict[str, dict[str, Ow
 
 
 def test_a_pattern_derived_from_the_mistake_is_named_for_a_look_only(
-    held: Held, own: dict[str, dict[str, Own]]
+    held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
     found = {name: of(name, held, own) for name in (A, B)}
     assert {name: {one.customer for one in r.indirect} for name, r in found.items()} == {
@@ -152,6 +158,30 @@ def test_a_pattern_derived_from_the_mistake_is_named_for_a_look_only(
     assert beside == {"C0069", "C0077"}
     for customer in beside:
         assert run.note(row(found[A], customer)) == "a derived pattern counted, too"
+
+
+def test_a_case_whose_pattern_came_from_the_mistake_over_the_other_bank_is_missing() -> None:
+    """The page says how many. With the turns of both banks, as before each had its own datapack, the lists
+    name them."""
+    missing = {}
+    for seed in (102, 112):
+        there = read("no_reuse", seed)
+        wrong = wrong_confirmation(there, asyncio.run(replay(there, EXCHANGE)).sides)
+        done = asyncio.run(replay(there, WITHDRAWN, wrong, whole=True))
+        helds = [asyncio.run(R.read_meko(gateway(done.store, name), done.public)) for name in (A, B)]
+        both = [turn for one in helds if one is not None for turn in one.turns]
+        found = {}
+        for name, one in zip((A, B), helds, strict=True):
+            assert one is not None
+            cases = R.case_list(done.sides[name].pipeline.decisions)
+            for what, turns in (("own", one.turns), ("both", both)):
+                listed = review(name, dataclasses.replace(one, turns=turns), cases, {RUNS[name]}).indirect
+                found.setdefault(what, set()).update((name, case.case_id) for case in listed)
+        assert found["own"] < found["both"]
+        missing[seed] = len(found["both"] - found["own"])
+    assert missing == {102: 1, 112: 2}
+    page = " ".join((DOCS / "exchange.md").read_text("utf-8").split())
+    assert "over one that only the other bank used: 3 such cases in 2 of the 40 worlds" in page
 
 
 def test_where_the_score_is_not_that_of_a_world_without_the_mistake() -> None:
@@ -179,18 +209,25 @@ def test_where_the_score_is_not_that_of_a_world_without_the_mistake() -> None:
 # ----- a turn is untrusted ------------------------------------------------------------------------
 
 
-def edited(held: Held, event_id: str, edit: Callable[[dict[str, Any]], None], *, keep: bool = False) -> Held:
+def event_of(message: Mapping[str, Any]) -> str:
+    return str(json.loads(message["input"])["event_id"])
+
+
+def edited(
+    held: Helds, event_id: str, edit: Callable[[dict[str, Any]], None], *, keep: bool = False
+) -> Helds:
     """What Meko holds after somebody changed the turn of an event, or with ``keep`` added a changed copy."""
+    [name] = [n for n, one in held.items() if any(event_of(turn) == event_id for turn in one.turns)]
     turns = []
-    for message in held.turns:
-        if json.loads(message["input"])["event_id"] == event_id:
+    for message in held[name].turns:
+        if event_of(message) == event_id:
             changed = json.loads(json.dumps(message))
             edit(changed)
             turns += [message, changed] if keep else [changed]
         else:
             turns.append(message)
-    assert turns != list(held.turns)
-    return dataclasses.replace(held, turns=turns)
+    assert turns != list(held[name].turns)
+    return held | {name: dataclasses.replace(held[name], turns=turns)}
 
 
 def sets(**values: Any) -> Callable[[dict[str, Any]], None]:
@@ -226,7 +263,7 @@ BLOCKED = "ev-00468"  # C0020 of bank B, whose block would have been a hold
     ],
 )  # fmt: skip
 def test_a_turn_that_does_not_add_up_is_one_to_look_at(
-    held: Held, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None], why: str
+    held: Helds, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None], why: str
 ) -> None:
     one = row(of(B, edited(held, BLOCKED, edit), own), "C0020")
     assert (one.advice, one.shown.without, one.shown.unsaid) == (LOOK, None, why)
@@ -235,12 +272,12 @@ def test_a_turn_that_does_not_add_up_is_one_to_look_at(
 
 @pytest.mark.parametrize("edit", [sets(score=99), sets(action="allow"), sets(step_up_at=10)])
 def test_a_turn_that_does_not_add_up_and_lists_no_pattern_is_not_dropped(
-    held: Held, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None]
+    held: Helds, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None]
 ) -> None:
     """Its customer would be missing in the list, although the turn may have left the pattern out."""
     touched = {look.event_id for one in of(B, held, own).rows for look in one.looks}
     plain = next(
-        turn for turn in held.turns
+        turn for turn in held[B].turns
         if (event_id := json.loads(turn["input"])["event_id"]) in own[B] and event_id not in touched
         and [o.customer for o in own[B].values()].count(own[B][event_id].customer) == 1
         and not turn["metadata"].get("confirmed_patterns")
@@ -251,7 +288,7 @@ def test_a_turn_that_does_not_add_up_and_lists_no_pattern_is_not_dropped(
 
 
 def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
-    held: Held, own: dict[str, dict[str, Own]]
+    held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
     def forged(message: dict[str, Any]) -> None:
         """A turn that adds up, and would keep the block: the pattern counts under another hash."""
@@ -276,7 +313,7 @@ def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
 
 
 def test_the_pattern_is_told_by_its_hash_and_not_by_its_name(
-    held: Held, own: dict[str, dict[str, Own]]
+    held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
     def renamed(message: dict[str, Any]) -> None:
         for name in ("signed_patterns", "confirmed_patterns"):
@@ -284,18 +321,20 @@ def test_the_pattern_is_told_by_its_hash_and_not_by_its_name(
             message["metadata"][name] = [re.sub("(pattern(?:_id)?)=pattern-1", r"\1=other", r) for r in rows]
 
     assert row(of(B, edited(held, BLOCKED, renamed), own), "C0020").advice == LOWER
-    [lesson] = held.withdrawn
+    [lesson] = held[B].withdrawn
     for other in ({"sha256": "0" * 64}, {"signer": "0" * 64}, {"run": "b-2"}, {"pattern_id": "pattern-2"}):
         another: dict[Ref, Any] = {dataclasses.replace(lesson, **other): {}}
-        assert of(B, dataclasses.replace(held, withdrawn=another), own).rows == ()
+        assert of(B, held | {B: dataclasses.replace(held[B], withdrawn=another)}, own).rows == ()
 
 
 def test_a_turn_about_nobody_of_the_bank_is_left_out_and_never_shown(
-    held: Held, own: dict[str, dict[str, Own]]
+    held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
-    """Somebody logs a decision on a customer of bank A under bank B's run, and one on a customer of bank B
-    under bank A's."""
+    """Somebody who reaches both banks' own datapacks logs a decision on a customer of bank A under bank B's
+    run in each of them."""
     planted = edited(held, "ev-00590", sets(run_id=RUNS[B]), keep=True)
+    [forged] = [turn for turn in planted[A].turns if turn not in held[A].turns]
+    planted[B] = dataclasses.replace(held[B], turns=[*held[B].turns, forged])
     before, after = of(B, held, own), of(B, planted, own)
     assert (after.rows, after.indirect, after.left_out) == (before.rows, before.indirect, 1)
     assert of(A, planted, own).left_out == 1
@@ -304,7 +343,7 @@ def test_a_turn_about_nobody_of_the_bank_is_left_out_and_never_shown(
 
 
 def test_what_is_no_turn_at_all_takes_no_other_turn_with_it(
-    held: Held, own: dict[str, dict[str, Own]]
+    held: Helds, own: dict[str, dict[str, Own]]
 ) -> None:
     junk: list[dict[str, Any]] = [
         {}, {"input": None}, {"input": "[]"}, {"input": '{"event_id": 7}'}, {"input": '{"event_id": "x"}'},
@@ -312,14 +351,16 @@ def test_what_is_no_turn_at_all_takes_no_other_turn_with_it(
         {"input": "{[]: 1}"}, {"input": "[" * 100_000},
         {"input": '{"event_id": "x"}', "metadata": "[" * 100_000},
     ]  # fmt: skip
-    more = dataclasses.replace(held, turns=[*junk, *held.turns])
+    more = held | {B: dataclasses.replace(held[B], turns=[*junk, *held[B].turns])}
     assert of(B, more, own) == of(B, held, own)
 
 
-def test_a_missing_turn_is_said(held: Held, own: dict[str, dict[str, Own]]) -> None:
-    def left(*events: str) -> Held:
-        turns = [m for m in held.turns if json.loads(m["input"])["event_id"] not in events]
-        return dataclasses.replace(held, turns=turns)
+def test_a_missing_turn_is_said(held: Helds, own: dict[str, dict[str, Own]]) -> None:
+    def left(*events: str) -> Helds:
+        return {
+            name: dataclasses.replace(one, turns=[m for m in one.turns if event_of(m) not in events])
+            for name, one in held.items()
+        }
 
     one = row(of(B, left(BLOCKED), own), "C0020")
     assert (one.advice, one.shown.then, one.shown.unsaid) == (LOOK, None, R.NO_TURN)
@@ -395,16 +436,19 @@ def test_a_conversation_that_cannot_be_read_leaves_its_decisions_to_look_at(
     monkeypatch.setattr(FakeMeko, "_conversation_get", broken)
     found = asyncio.run(R.read_meko(gateway(done.store), done.public))
     assert found is not None
-    one = row(of(B, found, own), "C0020")
+    one = row(of(B, {B: found}, own), "C0020")
     assert (one.advice, one.shown.unsaid) == (LOOK, R.NO_TURN)
-    # Also the other bank's list says it: the parents of a pattern may have been there.
-    assert (found.unread, of(A, found, own).unread) == (1, 1)
-    named = run.Reviewed((), {A: of(A, found, own)}, frozenset())
+    assert (found.unread, of(B, {B: found}, own).unread) == (1, 1)
+    # It is no conversation of the other bank, whose list lacks nothing.
+    other = asyncio.run(R.read_meko(gateway(done.store, A), done.public))
+    assert other is not None
+    assert other.unread == 0
+    named = run.Reviewed((), {B: of(B, {B: found}, own)}, frozenset())
     assert "  1 conversations could not be read, so an indirect case may be missing" in run.lines(named)
 
 
-def test_only_a_withdrawal_that_its_signer_signed_makes_a_list(held: Held, done: Run) -> None:
-    [(ref, why)] = held.withdrawn.items()
+def test_only_a_withdrawal_that_its_signer_signed_makes_a_list(held: Helds, done: Run) -> None:
+    [(ref, why)] = held[B].withdrawn.items()
     assert (ref.signer, why["by"]) == (done.public[B], B)
     stranger = asyncio.run(R.read_meko(gateway(done.store), {A: done.public[A]}))
     assert stranger is not None
@@ -455,11 +499,11 @@ def test_the_command_counts_and_writes(
         assert written[kind]["worlds"] == [w for w in COUNTED[kind]["worlds"] if w["seed"] == 110]
 
 
-def test_the_page_says_what_was_counted(held: Held, own: dict[str, dict[str, Own]]) -> None:
+def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Own]]) -> None:
     page = (DOCS / "exchange.md").read_text("utf-8")
     section = page.partition("## The review list\n")[2].partition("\n## ")[0]
     text = " ".join(section.split())
-    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 250
+    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 270
     totals = [COUNTED[kind]["total"] for kind in KINDS]
     changed = [{w["seed"] for w in COUNTED[kind]["worlds"] if run.changed(w)} for kind in KINDS]
     assert changed[0] == changed[1]  # the page gives one number for both kinds

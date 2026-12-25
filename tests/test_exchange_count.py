@@ -318,9 +318,10 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     after = {json.dumps(w["genuine_flagged_after"], sort_keys=True) for w in wrong.values()}
     assert len(after) == 1  # the same in both kinds
     [numbers] = map(json.loads, after)
-    assert [(part["only_with_it"], part["only_without_it"]) for part in against] == [(4, 1), (12, 0)]
+    assert [(part["only_with_it"], part["only_without_it"]) for part in against] == [(4, 0), (12, 0)]
     assert resets > gained * 3 / 4  # the rule's third point
-    assert {caught[kind][PLAIN_LIST] - caught[kind][EXCHANGE] for kind in KINDS} == {1}
+    more = {kind: caught[kind][PLAIN_LIST] - caught[kind][EXCHANGE] for kind in KINDS}
+    assert more == {NORMAL: 0, NO_REUSE: 1}
     assert numbers[WITHDRAWN] == numbers[EXCHANGE]
     assert [w["counted_after"][WITHDRAWN] for w in wrong.values()] == [0, 0]
     assert sum(t["fits_missed_alone_and_lesson_began_with_its_own"] for t in TOTAL.values()) == 0
@@ -332,7 +333,7 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         "{} of 4 in the normal worlds and {} of 12 in the others".format(
             *(part["only_with_it_by_playbook"]["A5"] for part in against)
         ),
-        "In the normal worlds the exchange also loses 1 attack that a detector catches alone",
+        "it is as many catches in the normal worlds and one more in the others",
         f"catches more**, {both({k: c[ONE] for k, c in caught.items()})}. It also flags"
         f" {both({k: f[ONE] for k, f in flagged.items()})} genuine customers",
         f"{sum(w['worlds'] for w in wrong.values())} of the 40 worlds have a wrong confirmation, and"
@@ -340,11 +341,13 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"{numbers[WRONG]} genuine customers are flagged in each kind if it stands, and {numbers[WITHDRAWN]}"
         " if it is withdrawn",
         f"if it stands, {both({k: w['counted_after'][WRONG] for k, w in wrong.items()})} do",
-        f"one way went from 50 to {caught[NO_REUSE][A_TO_B]} and from 46 to {caught[NO_REUSE][B_TO_A]},"
-        f' and the row "withdrawn" from 46 to {caught[NO_REUSE][WITHDRAWN]}; in the normal worlds'
-        f' "withdrawn" went from 97 to {caught[NORMAL][WITHDRAWN]}',
+        f"one more attack is caught (normal worlds, {caught[NORMAL][EXCHANGE] - 1} before), and one more"
+        f" genuine customer is flagged in each kind ({flagged[NORMAL][EXCHANGE] - 1} and"
+        f" {flagged[NO_REUSE][EXCHANGE] - 1} before)",
+        f"One way went from 97 to {caught[NORMAL][A_TO_B]} and from 96 to {caught[NORMAL][B_TO_A]}, and"
+        f" without reuse from 51 to {caught[NO_REUSE][A_TO_B]} and from 49 to {caught[NO_REUSE][B_TO_A]}",
         f"the one of the rule below: world {story.SEED}, {story.CAMPAIGN}",
-        f"Only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit, all in the worlds without reuse, and"
-        f" {TOTAL[NO_REUSE]['fits_and_missed_alone']} of them the detector misses alone",
+        f"Only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit, all in the worlds without reuse, and the"
+        f" detector misses all {TOTAL[NO_REUSE]['fits_and_missed_alone']} alone",
     ):
         assert said in TEXT, said

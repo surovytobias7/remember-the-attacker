@@ -22,6 +22,7 @@ from rta.detect import second as S
 from rta.detect.exchange import new_key
 from rta.detect.exchange_world import (
     BOTH,
+    PACKS,
     A,
     B,
     Local,
@@ -42,7 +43,7 @@ from rta.detect.features import epoch
 from rta.detect.noreuse import CUTOFF, SEEDS, World
 from rta.detect.recall_report import CLASSES, classify, evidence_at
 from rta.eval.harness import WorldRun
-from rta.memory import FakeMeko, MemoryHit
+from rta.memory import Datapacks, FakeMeko, MemoryHit
 from rta.memory.gateway import ListedMemory, Listing
 
 ALONE, A_TO_B, B_TO_A, EXCHANGE, PLAIN_LIST, ONE = (
@@ -84,11 +85,12 @@ class Run:
 
 async def replay(
     world: World, row: str, wrong: Wrong | None = None, unsaid: tuple[str, str] | None = None,
-    *, whole: bool = False,
+    *, whole: bool = False, packs: Mapping[str, Datapacks] = PACKS,
 ) -> Run:  # fmt: skip
     """One row, with both detectors in this process and nothing leaving the machine. ``unsaid`` is a bank and
     the number of a confirmation that its analyst never gives (the demo's control). ``whole``: the detectors
-    keep their whole decisions in Meko (``rta.detect.exchange_record``); no decision changes."""
+    keep their whole decisions in Meko (``rta.detect.exchange_record``); no decision changes.
+    ``packs``: each detector's datapacks."""
     names = (BOTH,) if row == ONE else (A, B)
     keys = {name: new_key() for name in names}
     public = {name: key for name, (_, key) in keys.items()}
@@ -106,7 +108,7 @@ async def replay(
         plans[name] = dataclasses.replace(plans[name], feed=feed)
     sides = {}
     for name in names:
-        opened = transports[name] if row == PLAIN_LIST else gateways(transports[name], name)
+        opened = transports[name] if row == PLAIN_LIST else gateways(transports[name], name, packs)
         trust = trusted(TRUSTS.get(row, {}).get(name, names), public)
         what = dataclasses.replace(plans[name], whole=whole)
         sides[name] = await open_local(what, opened, keys[name][0], trust)
