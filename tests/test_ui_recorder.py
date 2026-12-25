@@ -69,8 +69,8 @@ def test_the_recorder_finds_its_places_buttons_and_figures(
     pytest.importorskip("streamlit")
     asyncio.run(prepare(tmp_path, R.SEED))
     at = _app(tmp_path, monkeypatch, R.SEED)
-    assert at.tabs[-1].label == R.MEKO_TAB
-    (fold,) = [e for e in at.tabs[-1].expander if e.label == R.LEARNED_FOLD]
+    (meko,) = [t for t in at.tabs if t.label == R.MEKO_TAB]
+    (fold,) = [e for e in meko.expander if e.label == R.LEARNED_FOLD]
     assert not _missing(" ".join(_words(fold)), {"learned": R.MEKO["learned"]})
 
     opened = _page(at)

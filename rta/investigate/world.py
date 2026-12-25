@@ -74,6 +74,7 @@ class Memory:
     key: bytes | None = field(repr=False)  # to check a pattern's signature; never shown or stored
     questions: Mapping[int, Question]
     about: Mapping[str, Any]  # what a session says of the memory
+    decided: RunResult | None = field(default=None, repr=False)  # detector 2's run, for the demo alone
 
 
 async def _detector(
@@ -125,6 +126,7 @@ async def build() -> Memory:
             "meko": "fake", "world": SEED, "detectors": [FIRST, SECOND], "agents": "rules",
             "decision_turns": len(first.traces) + len(result.traces),
         },
+        decided=result,
     )  # fmt: skip
 
 

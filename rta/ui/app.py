@@ -23,6 +23,8 @@ from rta.ui import lesson as L
 from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 from rta.ui import whatif as W
+from rta.ui.investigator import TAB as ASK_TAB
+from rta.ui.investigator_app import investigator_tab
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 from rta.ui.two_detectors_app import second_tab
@@ -1039,6 +1041,7 @@ def main() -> None:
             "Activity feed",
             "What memory learned",
             "Meko context",
+            ASK_TAB,
         ]
     )
     with tabs[0]:
@@ -1065,6 +1068,8 @@ def main() -> None:
         learning_tab(demo)
     with tabs[6]:
         meko_tab(every, args.runs, show)
+    with tabs[-1]:
+        investigator_tab(every, render_why)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.

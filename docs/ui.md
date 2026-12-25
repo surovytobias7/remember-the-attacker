@@ -177,7 +177,7 @@ held out, with the date and where the results are. 🧠 marks memory on recognis
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts
 come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason),
 [`rta/ui/lesson.py`](../rta/ui/lesson.py) (the button beside the title and what it says) and
-[`rta/ui/guide.py`](../rta/ui/guide.py). Then seven tabs:
+[`rta/ui/guide.py`](../rta/ui/guide.py). Then eight tabs:
 
 1. **One attack, step by step.** In this order:
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
@@ -384,6 +384,10 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    retrieval gaps made at each confirmation, and the playbook uploads, made before the first event.
    Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
    shown, but a test checks that the tab's counts equal them when nothing is held out.
+8. **Ask why**: three recorded sessions of an [investigator agent](investigator.md) that answers an analyst from
+   (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
+   answer. A switch opens the decision itself, from the run that the agent read about. The tab calls no model. The sessions are
+   about world 105, so on another world the tab links to it, and the what-if switches change nothing here.
 
 ## Two views, kept apart
 
@@ -505,6 +509,10 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   [`rta/ui/two_detectors_app.py`](../rta/ui/two_detectors_app.py) lays it out. Tested in
   [`tests/test_ui_two_detectors.py`](../tests/test_ui_two_detectors.py) against the study's replays and its
   counts, with the whole way through the app.
+- [`rta/ui/investigator.py`](../rta/ui/investigator.py): the tab with the recorded sessions, pure Python;
+  [`rta/ui/investigator_app.py`](../rta/ui/investigator_app.py) lays it out. Tested in
+  [`tests/test_investigator_recorded.py`](../tests/test_investigator_recorded.py) and
+  [`tests/test_investigator_ui.py`](../tests/test_investigator_ui.py).
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, the case files and, with memory on, the pattern cards and the
