@@ -137,6 +137,20 @@ def taught(run: Run, trace: Mapping[str, Any] | None, victim: str) -> list[dict[
     return [p for p in trace["lineage"] if p["signed_by"] != bank(victim)]
 
 
+def _began_with(
+    world: World, run: Run, scores: WorldRun, traces: Mapping[str, Any], lesson: Mapping[str, Any], name: str
+) -> bool:
+    """Whether the attack behind a lesson was itself caught with a pattern of the bank called ``name``
+    counting at its first flag."""
+    feed = run.sides[lesson["signed_by"]].plan.feed
+    events = next(i.event_ids for i in feed if i.feed_id == lesson["confirmed_by"]["feed_id"])
+    source = next((c for c in world.truth.campaigns if set(c["event_ids"]) == set(events)), None)
+    position = None if source is None else scores.first_flag(source, CUTOFF)
+    if source is None or position is None:
+        return False
+    return any(p["signed_by"] == name for p in traces[source["event_ids"][position]]["lineage"])
+
+
 def compare(world: World, runs: Mapping[str, Run], wrong: Wrong | None) -> dict[str, Any]:
     """All rows of one world side by side."""
     by_row = {row: scored(world, run) for row, run in runs.items()}
@@ -162,6 +176,9 @@ def compare(world: World, runs: Mapping[str, Run], wrong: Wrong | None) -> dict[
                 found["taught_by_the_other"] = bool(lessons)
                 found["derived_from_its_own"] = any(
                     parent["signed_by"] == bank(victim) for p in lessons for parent in p["derived_from"]
+                )
+                found["lesson_began_with_its_own"] = any(
+                    _began_with(world, runs[row], by_row[row], traces[row], p, bank(victim)) for p in lessons
                 )
         campaigns.append(found)
     after = None if wrong is None else wrong.withdrawn_at
@@ -261,6 +278,9 @@ def total(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "fits_the_example": sum(fits(c) for c in campaigns),
         "fits_but_not_derived": sum(fits(c, derived=False) for c in campaigns),
         "fits_and_missed_alone": sum(fits(c) and not c[ALONE] for c in campaigns),
+        "fits_missed_alone_and_lesson_began_with_its_own": sum(
+            fits(c) and not c[ALONE] and c["lesson_began_with_its_own"] for c in campaigns
+        ),
         "wrong_confirmation": {
             "worlds": len(wrong),
             "withdrawn_before_the_end": sum(w["withdrawn_before_the_end"] for w in wrong),
@@ -280,8 +300,8 @@ def fits(campaign: Mapping[str, Any], derived: bool = True) -> bool:
 
 
 def example(kinds: Mapping[str, Mapping[str, Any]], missed_alone: bool = True) -> dict[str, Any] | None:
-    """The example of the demo: the first attack that fits the rule. ``missed_alone`` is the condition that was
-    added after the count: the detector does not catch it with a Meko of its own either."""
+    """The example of the demo: the first attack that fits the rule. ``missed_alone`` is the condition that
+    was added after the count: the detector does not catch it with a Meko of its own either."""
     for derived in (True, False):
         for kind, counted in kinds.items():
             for row in counted["worlds"]:

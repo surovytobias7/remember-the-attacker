@@ -11,6 +11,58 @@ wrong confirmation cannot be taken back. This mode answers three questions that 
 
 No score, rule or weight is new.
 
+To see it on one world, each detector in a process of its own (a few seconds, offline):
+
+```sh
+uv run rta exchange
+```
+
+## Does it help?
+
+**Where the attackers reuse no device or payee, yes. Otherwise hardly.** Two banks split the customers of 20 development
+worlds, each world in two kinds. Rules agents, FakeMeko, cutoff 72. Exploratory, not a result of the study. The
+[rule](#the-rule-of-the-count) was written before the count.
+
+Returning attackers caught before the harm, of 120, and genuine customers flagged, of 2,680:
+
+| | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
+|---|---|---|---|---|
+| each detector alone | 96 | 51 | 46 | 51 |
+| one way, A to B | 97 | 52 | 50 | 52 |
+| one way, B to A | 96 | 52 | 46 | 51 |
+| **exchange** | **99** | **54** | **58** | **53** |
+| a plain list for Meko | 100 | 55 | 59 | 54 |
+| one detector for both banks | 111 | 84 | 59 | 83 |
+| exchange with a wrong confirmation | 100 | 56 | 59 | 55 |
+| the same, withdrawn and planted again | 99 | 54 | 58 | 53 |
+
+**What counts against the idea**, by the rule:
+
+- **It flags more genuine customers** than the detectors alone: 54 against 51, and 53 against 51.
+- **It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk reset (playbook
+  A5).
+- **It need not be Meko.** With a plain list that both can read it is one more catch in each kind. What helps is *a*
+  shared store.
+- **One detector for both banks catches more**, 111 and 59. It also flags 84 and 83 genuine customers, and it needs both
+  banks' customers in one place.
+
+**The withdrawal does what it should.** 37 of the 40 worlds have a wrong confirmation, and 34 go on after its
+withdrawal. After the time of its withdrawal 23 genuine customers are flagged in each kind if it stands, and 20 if it is
+withdrawn, as many as without the mistake. No case update counts the pattern any more, also not the planted copy; if it
+stands, 86 and 97 do.
+
+**What was changed after the count.** Two things:
+
+- In the first count the row "withdrawn" caught 97 and 46: the withdrawn pattern and its copy took places in the search
+  and hid good patterns. Now a search looks past them. Counted again, 99 and 58. No other row changed.
+- The rule's example is world 100, W2-06. That detector catches the attack alone too, so it does not show what the other
+  bank taught it. One condition was added: the detector does not catch it alone. That gives world 101, W2-03, which
+  `rta exchange` tells. Only 4 attacks fit, all in the worlds without reuse. In none of them did the other bank stop its
+  own attack with the first bank's pattern: the pattern counted later in that case, or at the harm itself.
+
+To count again, about a minute on three processor cores: `uv run rta exchange --count`. All numbers are in
+[`exchange.json`](results/exchange.json).
+
 ## How it works
 
 **Signatures.** When an analyst confirms an attack, the detector writes the attack's steps to Meko, signed with its
@@ -77,13 +129,13 @@ that may have been withdrawn.
 
 Written and committed on 25 December 2026, before the code of the count existed and before anything was counted.
 
-**The worlds** are those of the [second detector's count](second-detector.md#the-rule): development worlds 100 to 119, each
-normal and without reused identifiers, up to the first second of wave 3. Rules agents, cutoff 72, FakeMeko. No world is
-left out.
+**The worlds** are those of the [second detector's count](second-detector.md#the-rule): development worlds 100 to 119,
+each normal and without reused identifiers, up to the first second of wave 3. Rules agents, cutoff 72, FakeMeko. No
+world is left out.
 
 **The two detectors.** Customers with an odd number belong to bank A, those with an even number to bank B. Each detector
-sees the events of its own customers only. Both start on day 0 and run on the world's clock: every event,
-confirmation and withdrawal happens in the order of time, and what one writes the other can find at once.
+sees the events of its own customers only. Both start on day 0 and run on the world's clock: every event, confirmation
+and withdrawal happens in the order of time, and what one writes the other can find at once.
 
 **The analysts.** Each bank has its own.
 
@@ -93,10 +145,10 @@ confirmation and withdrawal happens in the order of time, and what one writes th
   confirmed. This holds in every row, for the detector as it runs in that row.
 
 **The wrong confirmation.** One per world, chosen from the row "exchange" without it: of the genuine customers (never a
-victim), in the order of their first flagged event, the first one whose case then goes on to have at least four steps over
-three channels. Their analyst confirms the events of these steps as an attack 24 hours after the last of them, and
-withdraws that 72 hours later. In the same second somebody plants a kept copy of the pattern again. A world without
-such a customer has no wrong confirmation, and a world that ends before the withdrawal is counted as it is.
+victim), in the order of their first flagged event, the first one whose case then goes on to have at least four steps
+over three channels. Their analyst confirms the events of these steps as an attack 24 hours after the last of them, and
+withdraws that 72 hours later. In the same second somebody plants a kept copy of the pattern again. A world without such
+a customer has no wrong confirmation, and a world that ends before the withdrawal is counted as it is.
 
 **The rows.** In all of them a detector also learns from its own analyst.
 
@@ -111,30 +163,32 @@ such a customer has no wrong confirmation, and a world that ends before the with
 | wrong confirmation | The exchange with the wrong confirmation, never withdrawn. |
 | withdrawn | The same, withdrawn and planted again. |
 
-**What is counted.** Wave-2 attacks caught before the harm, of 120 per kind, and beside them genuine customers flagged, of
-2,680, both over the whole replay and defined as in the second detector's count. The catches by bank and by playbook,
-and the evidence at the first flag. For the wrong confirmation also the genuine customers flagged after the moment of the
-withdrawal.
+**What is counted.** Wave-2 attacks caught before the harm, of 120 per kind, and beside them genuine customers flagged,
+of 2,680, both over the whole replay and defined as in the second detector's count. The catches by bank and by playbook,
+and the evidence at the first flag. For the wrong confirmation also the genuine customers flagged after the moment of
+the withdrawal.
 
 **What would count against the idea**, and is then said at the top of the result:
 
 1. The exchange catches no more than the detectors alone, or no more than the better one way, in one of the two kinds.
 2. It flags more genuine customers than the detectors alone. The number stands beside the catches in any case.
-3. More than three quarters of the attacks that only the exchange catches, and not the detectors alone, are one playbook.
+3. More than three quarters of the attacks that only the exchange catches, and not the detectors alone, are one
+   playbook.
 4. The plain list catches as many. Then any shared store would do.
 5. One detector for all customers catches more. Then the exchange does not make up for the split.
 6. After the withdrawal more genuine customers are flagged than if nobody had confirmed anything wrongly.
 7. No attack fits the example below.
 
-**The example** for the demo is an attack that one detector catches in the row "exchange" with a pattern of the other bank
-counting at its first flag, where that pattern is derived from a pattern of the detector's own bank, and which the
-detector does not catch when the other bank teaches it nothing (the one-way row in which it only gives). The first one is
-taken: normal worlds before the others, then by seed, then by time, among the worlds that have a wrong confirmation
+**The example** for the demo is an attack that one detector catches in the row "exchange" with a pattern of the other
+bank counting at its first flag, where that pattern is derived from a pattern of the detector's own bank, and which the
+detector does not catch when the other bank teaches it nothing (the one-way row in which it only gives). The first one
+is taken: normal worlds before the others, then by seed, then by time, among the worlds that have a wrong confirmation
 withdrawn before the end. If none fits, the page says so, and the example is the first attack that fits without the
 condition that the pattern is derived.
 
 **What was known before.** The [second detector's results](second-detector.md#the-result) on the same worlds: there the
 signed patterns brought 22 and 30 more catches, nearly all of one playbook, and a plain list as many. The tests of this
+mode replay worlds 100 and 105 without splitting the customers. No split world had been run.
 
 ## Turning it on
 

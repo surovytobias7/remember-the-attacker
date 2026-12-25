@@ -1,0 +1,5630 @@
+{
+  "cutoff": 72,
+  "kinds": {
+    "normal": {
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "campaigns_by_bank": {
+          "bank-a": 59,
+          "bank-b": 61
+        },
+        "caught": {
+          "alone": 96,
+          "a_to_b": 97,
+          "b_to_a": 96,
+          "exchange": 99,
+          "plain_list": 100,
+          "one_detector": 111,
+          "wrong_confirmation": 100,
+          "withdrawn": 99
+        },
+        "caught_by_bank": {
+          "alone": {
+            "bank-a": 46,
+            "bank-b": 50
+          },
+          "a_to_b": {
+            "bank-a": 44,
+            "bank-b": 53
+          },
+          "b_to_a": {
+            "bank-a": 46,
+            "bank-b": 50
+          },
+          "exchange": {
+            "bank-a": 46,
+            "bank-b": 53
+          },
+          "plain_list": {
+            "bank-a": 47,
+            "bank-b": 53
+          },
+          "one_detector": {
+            "bank-a": 54,
+            "bank-b": 57
+          },
+          "wrong_confirmation": {
+            "bank-a": 47,
+            "bank-b": 53
+          },
+          "withdrawn": {
+            "bank-a": 46,
+            "bank-b": 53
+          }
+        },
+        "evidence": {
+          "alone": {
+            "indicator": 70,
+            "behaviour": 9,
+            "corroboration": 2,
+            "none": 15
+          },
+          "a_to_b": {
+            "indicator": 70,
+            "behaviour": 12,
+            "corroboration": 0,
+            "none": 15
+          },
+          "b_to_a": {
+            "indicator": 70,
+            "behaviour": 11,
+            "corroboration": 0,
+            "none": 15
+          },
+          "exchange": {
+            "indicator": 70,
+            "behaviour": 14,
+            "corroboration": 0,
+            "none": 15
+          },
+          "plain_list": {
+            "indicator": 70,
+            "behaviour": 14,
+            "corroboration": 1,
+            "none": 15
+          },
+          "one_detector": {
+            "indicator": 97,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 6
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "alone": 51,
+          "a_to_b": 52,
+          "b_to_a": 52,
+          "exchange": 54,
+          "plain_list": 55,
+          "one_detector": 84,
+          "wrong_confirmation": 56,
+          "withdrawn": 54
+        },
+        "confirmed_later": {
+          "alone": 112,
+          "a_to_b": 115,
+          "b_to_a": 114,
+          "exchange": 117,
+          "plain_list": 117,
+          "one_detector": 120
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "alone": 15,
+            "a_to_b": 15,
+            "b_to_a": 15,
+            "exchange": 15,
+            "plain_list": 15,
+            "one_detector": 18
+          },
+          "A2": {
+            "campaigns": 20,
+            "alone": 9,
+            "a_to_b": 10,
+            "b_to_a": 10,
+            "exchange": 11,
+            "plain_list": 11,
+            "one_detector": 17
+          },
+          "A4": {
+            "campaigns": 20,
+            "alone": 16,
+            "a_to_b": 16,
+            "b_to_a": 16,
+            "exchange": 16,
+            "plain_list": 16,
+            "one_detector": 17
+          },
+          "A5": {
+            "campaigns": 60,
+            "alone": 56,
+            "a_to_b": 56,
+            "b_to_a": 55,
+            "exchange": 57,
+            "plain_list": 58,
+            "one_detector": 59
+          }
+        },
+        "exchange_against_alone": {
+          "only_with_it": 4,
+          "only_without_it": 1,
+          "only_with_it_by_playbook": {
+            "A2": 2,
+            "A5": 2
+          }
+        },
+        "taught_by_the_other": 11,
+        "derived_from_its_own": 3,
+        "fits_the_example": 0,
+        "fits_but_not_derived": 5,
+        "fits_and_missed_alone": 0,
+        "fits_missed_alone_and_lesson_began_with_its_own": 0,
+        "wrong_confirmation": {
+          "worlds": 19,
+          "withdrawn_before_the_end": 17,
+          "genuine_flagged_after": {
+            "exchange": 20,
+            "wrong_confirmation": 23,
+            "withdrawn": 20
+          },
+          "counted_after": {
+            "wrong_confirmation": 86,
+            "withdrawn": 0
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01052",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01173",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01528",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01446",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 3,
+            "b_to_a": 2,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 5,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0139",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 2,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01476",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01129",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01087",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01284",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01185",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0024",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 8,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01161",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01423",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00998",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01471",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01146",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01072",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 5,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 6,
+            "b_to_a": 5,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0118",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 8,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00848",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01361",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01165",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01110",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00868",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01061",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0002",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 2,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01402",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00910",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01428",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01188",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01435",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 4,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 6,
+            "b_to_a": 5,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0122",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 1,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 4,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01416",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01223",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00867",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01099",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01299",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01285",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0144",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": false,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01110",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01213",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-00870",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01383",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01057",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01160",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 5,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0001",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 3,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00952",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01383",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00923",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00967",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 3,
+            "wrong_confirmation": 3,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0013",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 2,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 6,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01250",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01236",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01276",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01115",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 3,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0061",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 7,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01190",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01239",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00977",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "corroboration",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 3,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0075",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": false,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01110",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01245",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01121",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01101",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01290",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01084",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6,
+            "wrong_confirmation": 5,
+            "withdrawn": 5
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0053",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 3,
+              "wrong_confirmation": 3,
+              "withdrawn": 3
+            },
+            "counted_after": {
+              "wrong_confirmation": 14,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01260",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01269",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01140",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-00972",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01483",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 1,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 3,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": null
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01327",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01407",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00845",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01116",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 6,
+            "b_to_a": 5,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0067",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 16,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01186",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01440",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01178",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01107",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0012",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 3,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01117",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00927",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-00968",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01106",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01469",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0004",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 1,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 3,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01138",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01188",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00769",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-00987",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00844",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0005",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01494",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01295",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": "corroboration",
+              "one_detector": "indicator",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00864",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "none",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01052",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 5,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0093",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00807",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01274",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01039",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01197",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01125",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01290",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 0,
+            "a_to_b": 1,
+            "b_to_a": 0,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 2,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0020",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-00937",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01348",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00843",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01084",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01404",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01105",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6,
+            "wrong_confirmation": 5,
+            "withdrawn": 5
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0081",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 6,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01015",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01302",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01157",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": "indicator",
+              "a_to_b": "indicator",
+              "b_to_a": "indicator",
+              "exchange": "indicator",
+              "first_flag": "ev-01402",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "indicator",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01028",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "indicator",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 1,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 3,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 6,
+            "a_to_b": 6,
+            "b_to_a": 6,
+            "exchange": 6,
+            "plain_list": 6,
+            "one_detector": 6
+          },
+          "wrong": {
+            "account_id": "C0007",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 4,
+              "withdrawn": 0
+            }
+          }
+        }
+      ]
+    },
+    "no_reuse": {
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "campaigns_by_bank": {
+          "bank-a": 59,
+          "bank-b": 61
+        },
+        "caught": {
+          "alone": 46,
+          "a_to_b": 50,
+          "b_to_a": 46,
+          "exchange": 58,
+          "plain_list": 59,
+          "one_detector": 59,
+          "wrong_confirmation": 59,
+          "withdrawn": 58
+        },
+        "caught_by_bank": {
+          "alone": {
+            "bank-a": 24,
+            "bank-b": 22
+          },
+          "a_to_b": {
+            "bank-a": 21,
+            "bank-b": 29
+          },
+          "b_to_a": {
+            "bank-a": 29,
+            "bank-b": 17
+          },
+          "exchange": {
+            "bank-a": 29,
+            "bank-b": 29
+          },
+          "plain_list": {
+            "bank-a": 29,
+            "bank-b": 30
+          },
+          "one_detector": {
+            "bank-a": 29,
+            "bank-b": 30
+          },
+          "wrong_confirmation": {
+            "bank-a": 30,
+            "bank-b": 29
+          },
+          "withdrawn": {
+            "bank-a": 29,
+            "bank-b": 29
+          }
+        },
+        "evidence": {
+          "alone": {
+            "indicator": 0,
+            "behaviour": 35,
+            "corroboration": 9,
+            "none": 2
+          },
+          "a_to_b": {
+            "indicator": 0,
+            "behaviour": 43,
+            "corroboration": 5,
+            "none": 2
+          },
+          "b_to_a": {
+            "indicator": 0,
+            "behaviour": 42,
+            "corroboration": 2,
+            "none": 2
+          },
+          "exchange": {
+            "indicator": 0,
+            "behaviour": 55,
+            "corroboration": 1,
+            "none": 2
+          },
+          "plain_list": {
+            "indicator": 0,
+            "behaviour": 55,
+            "corroboration": 2,
+            "none": 2
+          },
+          "one_detector": {
+            "indicator": 0,
+            "behaviour": 55,
+            "corroboration": 2,
+            "none": 2
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "alone": 51,
+          "a_to_b": 52,
+          "b_to_a": 51,
+          "exchange": 53,
+          "plain_list": 54,
+          "one_detector": 83,
+          "wrong_confirmation": 55,
+          "withdrawn": 53
+        },
+        "confirmed_later": {
+          "alone": 91,
+          "a_to_b": 94,
+          "b_to_a": 93,
+          "exchange": 96,
+          "plain_list": 96,
+          "one_detector": 98
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "alone": 0,
+            "a_to_b": 0,
+            "b_to_a": 0,
+            "exchange": 0,
+            "plain_list": 0,
+            "one_detector": 0
+          },
+          "A2": {
+            "campaigns": 20,
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 3
+          },
+          "A4": {
+            "campaigns": 20,
+            "alone": 0,
+            "a_to_b": 0,
+            "b_to_a": 0,
+            "exchange": 0,
+            "plain_list": 0,
+            "one_detector": 0
+          },
+          "A5": {
+            "campaigns": 60,
+            "alone": 44,
+            "a_to_b": 48,
+            "b_to_a": 43,
+            "exchange": 55,
+            "plain_list": 56,
+            "one_detector": 56
+          }
+        },
+        "exchange_against_alone": {
+          "only_with_it": 12,
+          "only_without_it": 0,
+          "only_with_it_by_playbook": {
+            "A2": 1,
+            "A5": 11
+          }
+        },
+        "taught_by_the_other": 32,
+        "derived_from_its_own": 11,
+        "fits_the_example": 9,
+        "fits_but_not_derived": 20,
+        "fits_and_missed_alone": 4,
+        "fits_missed_alone_and_lesson_began_with_its_own": 0,
+        "wrong_confirmation": {
+          "worlds": 18,
+          "withdrawn_before_the_end": 17,
+          "genuine_flagged_after": {
+            "exchange": 20,
+            "wrong_confirmation": 23,
+            "withdrawn": 20
+          },
+          "counted_after": {
+            "wrong_confirmation": 97,
+            "withdrawn": 0
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": "corroboration",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01053",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01545",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01453",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 3,
+            "b_to_a": 2,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 5,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0139",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 7,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01486",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01131",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01177",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0024",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 11,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01176",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01007",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01072",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 5,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 5,
+            "b_to_a": 4,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0118",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 11,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00857",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01171",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01061",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0002",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 2,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01404",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01435",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01449",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 4,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 5,
+            "b_to_a": 4,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0122",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 1,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 4,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01442",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": "corroboration",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00870",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01299",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01285",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0144",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": false,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01117",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-00870",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01057",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01165",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 5,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0001",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 3,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00962",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00932",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": true,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00986",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 3,
+            "wrong_confirmation": 3,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0013",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 2,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 7,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01253",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01235",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01115",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 3,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0061",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 7,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01191",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "corroboration",
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01251",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "corroboration",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 1,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 2,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": null
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01114",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01125",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01094",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6,
+            "wrong_confirmation": 5,
+            "withdrawn": 5
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0053",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 3,
+              "wrong_confirmation": 3,
+              "withdrawn": 3
+            },
+            "counted_after": {
+              "wrong_confirmation": 13,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "corroboration",
+              "a_to_b": "behaviour",
+              "b_to_a": "corroboration",
+              "exchange": "behaviour",
+              "first_flag": "ev-01263",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01146",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01485",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 1,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 3,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 4
+          },
+          "wrong": null
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01327",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00847",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01117",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5,
+            "wrong_confirmation": 4,
+            "withdrawn": 4
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 5,
+            "b_to_a": 4,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0067",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
+            },
+            "counted_after": {
+              "wrong_confirmation": 16,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01453",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01107",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 3,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
+            "plain_list": 3,
+            "one_detector": 4,
+            "wrong_confirmation": 3,
+            "withdrawn": 3
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0012",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 2,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01120",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": true,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-00968",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01479",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 4
+          },
+          "wrong": {
+            "account_id": "C0004",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 1,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 3,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01145",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01197",
+              "taught_by_the_other": true,
+              "derived_from_its_own": true,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": "corroboration",
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 4,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0005",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "corroboration",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01500",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": "corroboration",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01081",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01051",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 2,
+            "a_to_b": 2,
+            "b_to_a": 2,
+            "exchange": 2,
+            "plain_list": 2,
+            "one_detector": 5,
+            "wrong_confirmation": 2,
+            "withdrawn": 2
+          },
+          "confirmed_later": {
+            "alone": 4,
+            "a_to_b": 4,
+            "b_to_a": 4,
+            "exchange": 4,
+            "plain_list": 4,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0093",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "corroboration",
+              "a_to_b": "corroboration",
+              "b_to_a": "corroboration",
+              "exchange": "corroboration",
+              "first_flag": "ev-00812",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "corroboration",
+              "one_detector": null,
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01040",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01307",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 0,
+            "a_to_b": 1,
+            "b_to_a": 0,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 2,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0020",
+            "bank": "bank-b",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00940",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-00843",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "corroboration",
+              "a_to_b": "behaviour",
+              "b_to_a": null,
+              "exchange": "behaviour",
+              "first_flag": "ev-01106",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 6,
+            "wrong_confirmation": 5,
+            "withdrawn": 5
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0081",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 1,
+              "wrong_confirmation": 1,
+              "withdrawn": 1
+            },
+            "counted_after": {
+              "wrong_confirmation": 7,
+              "withdrawn": 0
+            }
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": "corroboration",
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "bank": "bank-b",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "bank": "bank-b",
+              "alone": "behaviour",
+              "a_to_b": "behaviour",
+              "b_to_a": "behaviour",
+              "exchange": "behaviour",
+              "first_flag": "ev-01171",
+              "taught_by_the_other": true,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "behaviour",
+              "one_detector": "behaviour",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "bank": "bank-b",
+              "alone": "none",
+              "a_to_b": "none",
+              "b_to_a": "none",
+              "exchange": "none",
+              "first_flag": "ev-01029",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
+              "plain_list": "none",
+              "one_detector": "none",
+              "wrong_confirmation": true,
+              "withdrawn": true
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "bank": "bank-a",
+              "alone": null,
+              "a_to_b": null,
+              "b_to_a": null,
+              "exchange": null,
+              "plain_list": null,
+              "one_detector": null,
+              "wrong_confirmation": false,
+              "withdrawn": false
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "alone": 1,
+            "a_to_b": 1,
+            "b_to_a": 1,
+            "exchange": 1,
+            "plain_list": 1,
+            "one_detector": 3,
+            "wrong_confirmation": 1,
+            "withdrawn": 1
+          },
+          "confirmed_later": {
+            "alone": 5,
+            "a_to_b": 5,
+            "b_to_a": 5,
+            "exchange": 5,
+            "plain_list": 5,
+            "one_detector": 5
+          },
+          "wrong": {
+            "account_id": "C0007",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
+            "genuine_flagged_after": {
+              "exchange": 0,
+              "wrong_confirmation": 0,
+              "withdrawn": 0
+            },
+            "counted_after": {
+              "wrong_confirmation": 4,
+              "withdrawn": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "example": {
+    "kind": "no_reuse",
+    "seed": 101,
+    "derived": true,
+    "campaign_id": "W2-03",
+    "playbook": "A5",
+    "bank": "bank-b",
+    "alone": null,
+    "a_to_b": "behaviour",
+    "b_to_a": null,
+    "exchange": "behaviour",
+    "first_flag": "ev-01131",
+    "taught_by_the_other": true,
+    "derived_from_its_own": true,
+    "lesson_began_with_its_own": false,
+    "plain_list": "behaviour",
+    "one_detector": "behaviour",
+    "wrong_confirmation": true,
+    "withdrawn": true
+  },
+  "example_of_the_first_rule": {
+    "kind": "no_reuse",
+    "seed": 100,
+    "derived": true,
+    "campaign_id": "W2-06",
+    "playbook": "A5",
+    "bank": "bank-b",
+    "alone": "behaviour",
+    "a_to_b": "behaviour",
+    "b_to_a": null,
+    "exchange": "behaviour",
+    "first_flag": "ev-01453",
+    "taught_by_the_other": true,
+    "derived_from_its_own": true,
+    "lesson_began_with_its_own": true,
+    "plain_list": "behaviour",
+    "one_detector": "behaviour",
+    "wrong_confirmation": true,
+    "withdrawn": true
+  }
+}
