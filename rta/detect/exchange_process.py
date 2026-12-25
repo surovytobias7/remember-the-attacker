@@ -122,9 +122,13 @@ class Remote:
             except (EOFError, ConnectionError):
                 raise Stopped(f"the detector of {self.plan.name} stopped without a word") from None
             if word == FAILED:
-                raise Stopped(f"the detector of {self.plan.name} failed: {value}")
+                raise Stopped(f"the detector of {self.plan.name} failed: {self._why(value)}")
             elif word == last:
                 return value
+
+    def _why(self, value: Any) -> str:
+        """The reason in what a detector said last."""
+        return str(value)
 
     async def _answer(self, tool: str, args: Mapping[str, Any]) -> tuple[str, Any]:
         try:

@@ -132,9 +132,11 @@ async def tale() -> Tale:
 
 @dataclass(frozen=True)
 class Seat:
-    """What one detector's process is told beside its plan. No key is in it: it makes its own pair, and reads
-    the Meko key from the settings itself."""
+    """What one detector's process is told beside its plan. No signing key is in it: it makes its own pair.
+    The settings are the parent's own, so both reach the same Meko and count in the same ledger, wherever the
+    settings came from. They go over the pipe that starts the process, never to a file or a command line."""
 
+    settings: Settings = field(repr=False)
     run_id: str
     datapacks: Datapacks
     caps: Mapping[str, int]
@@ -166,7 +168,7 @@ class Did:
     traces: list[dict[str, Any]]
     attempts: list[dict[str, Any]]
     doubts: tuple[InDoubt, ...]
-    value: Any = None
+    value: Any = None  # its result at the end, or why it failed
 
 
 class _Settle(replication.SettleWaits):
@@ -194,12 +196,18 @@ def seated(pipe: Connection, what: Plan, seat: Seat) -> None:
     with suppress(EOFError, BrokenPipeError):  # the parent is gone, so nobody waits for an answer
         try:
             asyncio.run(_work(pipe, what, seat))
-        except LiveRunFailed as exc:
-            pipe.send((FAILED, exc.reason))
-        except MekoError as exc:
-            pipe.send((FAILED, f"a Meko call failed: {exc.code or type(exc).__name__}"))
-        except Exception as exc:  # its words may hold anything
-            pipe.send((FAILED, f"crash: {type(exc).__name__}"))
+        except (EOFError, BrokenPipeError):
+            raise
+        except Exception as exc:  # before it could do anything that has to be told
+            pipe.send((FAILED, _reason(exc)))
+
+
+def _reason(exc: Exception) -> str:
+    if isinstance(exc, LiveRunFailed):
+        return exc.reason
+    if isinstance(exc, MekoError):
+        return f"a Meko call failed: {exc.code or type(exc).__name__}"
+    return f"crash: {type(exc).__name__}"  # its words may hold anything
 
 
 async def _work(pipe: Connection, what: Plan, seat: Seat) -> None:
@@ -209,15 +217,12 @@ async def _work(pipe: Connection, what: Plan, seat: Seat) -> None:
     meko: Any = PipeTransport(pipe) if dry else None
     if dry:
         meko.spends_quota = True  # metered into the dry run's own ledger
-    backend = live._Backend(Settings(), seat.dry_dir, fake=meko)
+    backend = live._Backend(seat.settings, seat.dry_dir, fake=meko)
     opened = {
         name: backend.open(f"rta-{name}", seat.run_id, seat.datapacks, run_caps=seat.caps, pool=NAME)
         for name in AGENT_NAMES
     }
-    key, public = new_key()
-    pipe.send((PUBLIC, public))
-    _, trust = pipe.recv()
-    side = await open_local(what, tuning.held(opened, hold), key, trust)  # type: ignore[arg-type]
+    side: Any = None
     sent: Counter[str] = Counter()
 
     def new(name: str, rows: Sequence[Any]) -> list[Any]:
@@ -228,12 +233,16 @@ async def _work(pipe: Connection, what: Plan, seat: Seat) -> None:
     def did(value: Any = None) -> Did:
         wrote, hold.wrote = tuple(hold.wrote), []
         return Did(
-            clock(), hold.last, dict(waits), wrote, new("decisions", side.pipeline.decisions),
-            new("traces", side.pipeline.traces), new("attempts", backend.attempts.records()),
+            clock(), hold.last, dict(waits), wrote, new("decisions", side.pipeline.decisions if side else ()),
+            new("traces", side.pipeline.traces if side else ()), new("attempts", backend.attempts.records()),
             tuple(in_doubt_of(opened.values())), value,
         )  # fmt: skip
 
     try:
+        key, public = new_key()
+        pipe.send((PUBLIC, public))
+        _, trust = pipe.recv()
+        side = await open_local(what, tuning.held(opened, hold), key, trust)  # type: ignore[arg-type]
         pipe.send((DONE, did()))
         while True:
             word, (now, last, value) = await asyncio.to_thread(pipe.recv)
@@ -254,6 +263,10 @@ async def _work(pipe: Connection, what: Plan, seat: Seat) -> None:
                 pipe.send((DONE, did(result)))
                 return
             pipe.send((DONE, did()))
+    except (EOFError, BrokenPipeError):
+        raise
+    except Exception as exc:  # with its last calls, and the turns in doubt, which only this process knows
+        pipe.send((FAILED, did(_reason(exc))))
     finally:
         for gateway in opened.values():
             await gateway.aclose()
@@ -313,7 +326,22 @@ class Seated(Remote):
             ) from None
         return await self._took(await self._until(DONE))
 
+    def _why(self, value: Any) -> str:
+        if not isinstance(value, Did):
+            return str(value)
+        self._keep(value)
+        return str(value.value)
+
     async def _took(self, did: Did) -> Any:
+        self._keep(did)
+        if did.doubts:  # the run would fail at its end: no more quota for it
+            raise WritesInDoubt(did.doubts)
+        for wrote in did.wrote:
+            await self.shared.after(self.plan.name, wrote)
+        return did.value
+
+    def _keep(self, did: Did) -> None:
+        """What has to be known of it, also if it failed."""
         shared, name = self.shared, self.plan.name
         _catch_up(shared.clock, did.now)
         shared.last = max(filter(None, (shared.last, did.last)), default=None)
@@ -323,11 +351,12 @@ class Seated(Remote):
         shared.keep("meko-attempts", did.attempts)
         for attempt in did.attempts:
             shared.run.backend.attempts.add(MekoAttempt(**attempt))
-        if did.doubts:  # the run would fail at its end: no more quota for it
-            raise WritesInDoubt(did.doubts)
-        for wrote in did.wrote:
-            await shared.after(name, wrote)
-        return did.value
+        # A memory write in doubt is in the write index, which the run shares. A turn in doubt is not: the
+        # parent's gateway for this bank's writes takes it over, and the run's end names it from there.
+        stands_in = shared.run.gateways[f"writes of {name}"]
+        stands_in._turns_in_doubt.update(
+            {(doubt.datapack_id, doubt.key): doubt for doubt in did.doubts if doubt.kind == "turn"}
+        )
 
     async def result(self) -> tuple[RunResult, int]:
         found = await self.ask(FINISH)
@@ -342,13 +371,14 @@ class Watch:
     A listing is asked for each of them, a search for :attr:`searched` only, because searches are metered."""
 
     LOOKS = (0, 2, 5, 10, 20, 30)  # seconds after the write
-    MOST_SEARCHED = 2  # the wrong confirmation's pattern and its withdrawal
+    MOST_SEARCHED = 2  # the wrong confirmation's pattern and its withdrawal: each has at most len(LOOKS)
 
     gateway: Any
     clock: Callable[[], datetime]
     sleep: Callable[[float], Awaitable[None]]
     rows: list[dict[str, Any]] = field(default_factory=list)
     searches: int = 0
+    listings: int = 0
 
     async def follow(self, name: str, wrote: Wrote, search: bool) -> MemoryHit | None:
         """Look until it is seen both ways. The hit, if a search returned it."""
@@ -361,6 +391,7 @@ class Watch:
             for look in self.LOOKS:
                 await self.sleep(max(0.0, look - self._since(wrote)))
                 if row["listed"]["by"] is None:
+                    self.listings += 1
                     asked, listing = self._since(wrote), await self.gateway.list_memories("patterns")
                     there = listing is not None and wrote.memory_id in {m.id for m in listing.memories}
                     row["listed"]["by" if there else "not_by"] = self._since(wrote) if there else asked
@@ -379,10 +410,13 @@ class Watch:
     def _since(self, wrote: Wrote) -> float:
         return round(max(0.0, (self.clock() - wrote.at).total_seconds()), 1)
 
-    @property
-    def most(self) -> int:
-        """The most searches that it can make."""
-        return len(self.LOOKS) * self.MOST_SEARCHED
+    def spared(self) -> dict[str, int]:
+        """The calls that it did not need because a memory showed up early. A live run may need them all."""
+        listed = "memory_get_all" not in live.load_metering().unmetered()
+        return {
+            "context_search": len(self.LOOKS) * self.MOST_SEARCHED - self.searches,
+            "memory_search": len(self.LOOKS) * len(self.rows) - self.listings if listed else 0,
+        }
 
 
 def _seen() -> dict[str, float | None]:
@@ -411,13 +445,13 @@ class Copier:
 
 
 def shares(
-    allocation: Mapping[str, int], used_by: Mapping[str, Mapping[str, int]]
+    allocation: Mapping[str, int], needs: Mapping[str, Mapping[str, int]]
 ) -> dict[str, dict[str, int]]:
-    """The run's allocation split over its three run ids: each gets its own count and a part of the rest that
-    is as large as its part of the count. Together they never get more than the run may use."""
-    split: dict[str, dict[str, int]] = {name: {} for name in used_by}
+    """The run's allocation split over its three run ids: each gets what it can need and a part of the
+    rest that is as large as its part of the needs. Together they never get more than the run may use."""
+    split: dict[str, dict[str, int]] = {name: {} for name in needs}
     for bucket, most in allocation.items():
-        counted = {name: row[bucket] for name, row in used_by.items()}
+        counted = {name: row[bucket] for name, row in needs.items()}
         total = sum(counted.values())
         spare = max(0, most - total)
         for name, n in counted.items():
@@ -451,7 +485,7 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
     async def body(run: Run) -> dict[str, Any]:
         record, began = run.record, time.perf_counter()
         ids = {PARENT: run.run_id, **{name: f"{run.run_id}-{name}" for name in BANKS}}
-        caps = shares(run.allocation, dry["used_by"]) if dry else {key: dict(run.allocation) for key in ids}
+        caps = shares(run.allocation, dry["needs"]) if dry else {key: dict(run.allocation) for key in ids}
         run.allocation, whole = caps[PARENT], run.allocation  # the parent's own gateways
         record["run_ids"], record["until"] = ids, told.until
         await run.open((WATCHER,), prober=WATCHER)
@@ -480,9 +514,11 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
         sides: dict[str, Seated] = {}
         try:
             for name in BANKS:
-                window = run.window
-                seat = Seat(ids[name], run.datapacks, caps[name], window.settle_seconds, window.stop,
-                            run.backend.dry_dir, window.clock() if run.backend.dry_dir else None)  # fmt: skip
+                window, backend = run.window, run.backend
+                seat = Seat(
+                    backend.settings, ids[name], run.datapacks, caps[name], window.settle_seconds,
+                    window.stop, backend.dry_dir, window.clock() if backend.dry_dir else None,
+                )  # fmt: skip
                 sides[name] = Seated(plans[name], seat, shared)
             record["public_keys"] = await introduce(sides)
             for side in sides.values():
@@ -504,9 +540,11 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
             for name, result in results.items() for d in result.stats["degradations"]
         ]  # fmt: skip
         record["used_by"] = _used(run, ids)
-        if dry is None:  # this run counts what a live one can need: every look at a memory, too
-            record["used_by"][PARENT]["context_search"] += watch.most - watch.searches
-        record["used"] = {b: sum(row[b] for row in record["used_by"].values()) for b in MONTHLY_CAPS}
+        spared = watch.spared()  # what a live run can need besides: every look at a memory
+        needs = {**record["used_by"], PARENT: {b: n + spared.get(b, 0)
+                                               for b, n in record["used_by"][PARENT].items()}}  # fmt: skip
+        counted = needs if dry is None else record["used_by"]  # the first dry run sets the allocation
+        record["used"] = {b: sum(row[b] for row in counted.values()) for b in MONTHLY_CAPS}
         record.update(_told(told, results, watch, copier))
         decisions = {
             name: [(d["event_id"], d["score"], d["action"]) for d in result.decisions]
@@ -528,7 +566,7 @@ def body_of(told: Tale, dry: Mapping[str, Any] | None) -> Body:
         (run.directory / "live.json").write_bytes(dumps_json(record))
         for path in run.directory.glob("*.partial.jsonl"):
             path.unlink()
-        return {"decisions": decisions}
+        return {"decisions": decisions, "needs": needs}
 
     return body
 
@@ -551,7 +589,10 @@ def _sum_waits(record: dict[str, Any], shared: Shared) -> None:
 async def _read_back(run: Run, run_id: str, event_id: str) -> dict[str, Any]:
     """Whether Meko gives back the decision of the story, whole, and its case file with the right bytes."""
     try:
-        found = await stored(run.gateways[WATCHER], run_id, event_id)
+        run.gateways["reader"] = run.backend.open(  # one that no used-up budget has stopped
+            f"rta-{WATCHER}", run.run_id, run.datapacks, run_caps=run.allocation, pool=NAME
+        )
+        found = await stored(run.gateways["reader"], run_id, event_id)
     except MekoError:
         found = None
     if found is None:

@@ -151,7 +151,8 @@ with them, in 23 minutes. Both runs were complete, with the calls and the block 
    ```
 
 4. **If it fails**, it is not repeated. Its `live.json` says `failed` and why, and files that end with
-   `.partial.jsonl` hold what the detectors had decided. Another start needs a reason: `--again "<why>"`.
+   `.partial.jsonl` hold what the detectors had decided. Another start needs a reason: `--again "<why>"`. If the
+   run's own process is killed, no `live.json` is written: the folder has only the `.partial.jsonl` files.
 5. **When it is complete**, write the result below from the run's folder, read it, and open a pull request:
 
    ```sh

@@ -36,7 +36,7 @@ OPENING = (
 )
 # The line under the title of the tab "Ask why", whose sessions say themselves when they were recorded.
 RECORDED = (
-    "**Recorded examples, not a result**: an agent answers questions about a synthetic bank. Wave 3 of the "
+    "**Recorded examples, not a result**: an agent answers questions about synthetic banks. Wave 3 of the "
     "attacks is not shown."
 )
 
