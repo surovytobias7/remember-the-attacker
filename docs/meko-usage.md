@@ -10,8 +10,8 @@ ids.
 ## Scorecard
 
 An exploratory [investigator](investigator.md) reads conversations, memory, knowledge and artifacts back to answer an
-analyst's question. The [review list](exchange.md#the-review-list) is made from the decision turns in the shared memory:
-whose cases a withdrawn pattern touched. A list of patterns alone could not give it. Both ran on FakeMeko only, so no row
+analyst's question. The [review list](exchange.md#the-review-list) reads the shared memory's decision turns for the
+cases that a withdrawn pattern touched. A list of patterns alone could not give it. Both ran on FakeMeko only, so no row
 below counts them. The [two banks' story](exchange.md#the-live-run) and one question about it are ready for one run on
 live Meko.
 

@@ -333,10 +333,7 @@ def test_whom_a_withdrawn_mistake_touched():
     (world,) = (world for world in counts["worlds"] if world["seed"] == 101)
     advice = [case["advice"] for case in world["cases"]]
     assert sorted(advice) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
-    assert (
-        "touched five customers: for two, a hold instead of the block; for three, other reasons are enough."
-        in README
-    )
+    assert "touched five customers: two would have been held, not blocked; three stay blocked." in README
     assert (
         "touched five customers: two blocks would have been holds, three stay for other reasons."
         in SUBMISSION
