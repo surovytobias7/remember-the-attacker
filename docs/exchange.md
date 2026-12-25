@@ -88,9 +88,9 @@ counted, by its hash. The detector's own code scores these decisions again witho
 advises: release (with or without one more proof), lower to a hold, keep because other reasons are enough, or look again.
 A turn names no customer: each bank finds its own in its case list.
 
-**In world 101 the mistake touched five customers.** Two are blocks that would have been holds. Three stay as they are:
-their cases were blocked without it, too. A pattern derived from the mistake counted in two of these, and in the cases of
-five more customers, only for a look.
+**In world 101 the mistake touched five customers.** Two would be holds without it, one of them really attacked. Three
+stay as they are: their cases were blocked without it, too. A pattern derived from the mistake counted in two of these,
+and in the cases of five more customers, only for a look.
 
 **This example is chosen.** In 5 of the 20 development worlds, the same in both kinds, such a mistake changed what a case
 comes to: 6 of the 17 cases that it touched, 4 of them of genuine customers (`--review --count`,
@@ -99,7 +99,8 @@ comes to: 6 of the 17 cases that it touched, 4 of them of genuine customers (`--
 **What it cannot say.** The score is that of a replay without the mistake in 63 of 66 decisions. In the others the search
 would have found another pattern, or no case would have been open. No detector's turn is signed: a forged one can make the
 advice wrong. A case for a look is missing if its pattern came from the mistake over one that only the other bank used: 3
-such cases in 2 of the 40 worlds.
+such cases in 2 of the 40 worlds. The advice does not look at what the bank's analyst has confirmed since: Bank B's
+analyst confirmed the attack on C0086 a day after the block, and it still says "lower to a hold".
 
 ## A person decides
 

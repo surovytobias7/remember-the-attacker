@@ -22,6 +22,8 @@ from rta.detect.exchange import Ref
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
 from rta.detect.exchange_review import KEEP, LOOK, LOWER, NOTHING, PROOF, RELEASE, Held, Outcome, Own, review
 from rta.detect.exchange_world import PACKS, PATTERNS, RUNS, A, B, Wrong, bank, wrong_confirmation
+from rta.detect.features import epoch
+from rta.detect.feed import feed_from_campaigns
 from rta.detect.second import KINDS, World, read
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.memory import FakeMeko, MekoError, MemoryGateway
@@ -499,11 +501,27 @@ def test_the_command_counts_and_writes(
         assert written[kind]["worlds"] == [w for w in COUNTED[kind]["worlds"] if w["seed"] == 110]
 
 
+def test_the_advice_does_not_look_at_what_the_analyst_confirmed(
+    world: World, wrong: Wrong, held: Helds, own: dict[str, dict[str, Own]]
+) -> None:
+    """As docs/exchange.md says of C0086: a day after the block the bank's analyst confirmed the attack."""
+    attacked = row(of(B, held, own), "C0086")
+    [attack] = [
+        one for one in feed_from_campaigns(world.truth.campaigns) if attacked.shown.event_id in one.event_ids
+    ]
+    assert attacked.shown.then == Outcome("block", 88)
+    assert attack.confirmed_at - epoch(attacked.shown.ts) == 24 * 3600
+    assert attack.confirmed_at < wrong.withdrawn_at
+    assert attacked.advice == LOWER
+    page = " ".join((DOCS / "exchange.md").read_text("utf-8").split())
+    assert f'confirmed the attack on C0086 a day after the block, and it still says "{LOWER}"' in page
+
+
 def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Own]]) -> None:
     page = (DOCS / "exchange.md").read_text("utf-8")
     section = page.partition("## The review list\n")[2].partition("\n## ")[0]
     text = " ".join(section.split())
-    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 270
+    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 305
     totals = [COUNTED[kind]["total"] for kind in KINDS]
     changed = [{w["seed"] for w in COUNTED[kind]["worlds"] if run.changed(w)} for kind in KINDS]
     assert changed[0] == changed[1]  # the page gives one number for both kinds
@@ -519,7 +537,7 @@ def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Ow
     more = words[sum(len(found.indirect) for found in lists)]
     for said in (
         f"In world {story.SEED} the mistake touched {words[len(advice)]} customers",
-        f"{words[advice.count(LOWER)]} are blocks that would have been holds",
+        f"{words[advice.count(LOWER)]} would be holds without it, one of them really attacked",
         f"{words[advice.count(KEEP)]} stay as they are",
         f"in the cases of {more} more customers, only for a look",
         f"counted in {words[len(beside)].lower()} of these",
