@@ -70,6 +70,28 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         at.toggle(key="ask-alert").set_value(False).run()
 
 
+def test_a_session_about_two_banks_shows_the_turn_that_it_read(runs, monkeypatch):
+    from rta.investigate import two_banks
+    from rta.ui import investigator_app
+    from tests.test_investigator import answer, ask, look
+
+    memory = asyncio.run(two_banks.build())
+    event = memory.questions[4].event_id
+    done, _ = ask(memory, 4, look("open_decision", event), answer(("Bank A's lesson did it.", event)))
+    sessions = {**recorded.recorded(), 4: done}
+    monkeypatch.setattr(investigator_app, "recorded", lambda: sessions)
+    monkeypatch.setitem(recorded.READING, 4, {"Right": "A test's words."})
+    at = _app(runs, monkeypatch, 105)
+    at.segmented_control(key="ask-question").set_value(4).run()
+    shown = _words(_tab(at))
+    assert "two banks' detectors, each with a key of its own, share" in shown
+    assert "development world 101. No model runs here." in shown
+    at.toggle(key="ask-turn").set_value(True).run()
+    tab = _tab(at)
+    assert tab.toggle[0].label == f"Open the decision at {event}, as the detector of bank-b logged it"
+    assert tab.code[0].value == done["lookups"][0]["items"][0]["found"]["text"]
+
+
 def _search_score(case: str, memory_id: str) -> str:
     (score,) = re.findall(rf"memory {memory_id} in the patterns datapack, search score (\d\.\d+)", case)
     return score

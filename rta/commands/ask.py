@@ -1,4 +1,4 @@
-"""``rta ask``: an investigator agent answers one of three questions from Meko alone, or a recorded session is
+"""``rta ask``: an investigator agent answers one of four questions from Meko alone, or a recorded session is
 shown again (docs/investigator.md). ``rta.investigate`` does the work."""
 
 from __future__ import annotations
@@ -16,8 +16,9 @@ def register(commands: argparse._SubParsersAction) -> None:
     what = ask.add_mutually_exclusive_group(required=True)
     what.add_argument("--session", type=Path, metavar="FILE", help="show a recorded session; calls no model")
     what.add_argument(
-        "--question", type=int, choices=(1, 2, 3),
-        help="run one question: 1 a block, 2 a planted pattern, 3 a genuine customer. Calls Claude.",
+        "--question", type=int, choices=(1, 2, 3, 4),
+        help="run one question: 1 a block, 2 a planted pattern, 3 a genuine customer, 4 a block that another"
+        " bank's lesson made. Calls Claude.",
     )  # fmt: skip
     ask.add_argument(
         "--memory", choices=("fake",), default="fake",
@@ -65,13 +66,12 @@ def _run(args: argparse.Namespace) -> int:
     from pydantic import ValidationError
 
     from rta.detect.claude_cli import ModelRunFailed
-    from rta.investigate import agent
+    from rta.investigate import agent, two_banks, world
     from rta.investigate.lookups import MAX_LOOKUPS
     from rta.investigate.session import answer_text, lookup_text, save
-    from rta.investigate.world import build
 
     async def run() -> int:
-        memory = await build()
+        memory = await (two_banks if args.question == two_banks.NUMBER else world).build()
         question = memory.questions[args.question]
         print(f"Memory: development world {memory.about['world']} on FakeMeko, not live Meko.")
         print(f"Question {question.number}: {question.text}", flush=True)

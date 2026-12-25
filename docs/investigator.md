@@ -45,6 +45,18 @@ agent never saw:
 
 Three questions measure no accuracy. The prompt is unchanged since; a test compares its hash.
 
+## The first question again, between two banks
+
+Question 4 has the words of question 1, but here [two banks teach each other](exchange.md), each with a key of its
+own, in development world 101. A [rule](../rta/investigate/two_banks.py) written beforehand picked the alert: the block
+that the exchange's story is about, which Bank B made with a lesson of Bank A. Code holds the two public keys, and no
+private key. For the pattern that counted and for each pattern that a search returns, it says who signed it, what it was
+derived from, and whether its signer has withdrawn it. It first reads every withdrawal in the datapack; if it cannot, it
+says of no pattern that it still stands. A decision turn also names signers, but nobody signs a turn, so code compares
+what it says with the keys and the withdrawals. Tests plant a copy of a withdrawn pattern, a pattern signed with an
+unknown key and a withdrawal by the wrong bank: code rejects each. The prompt is the one of the first three questions.
+No session of this question is recorded yet.
+
 ## What it can look up
 
 The decision logged at an event, its case file, and by meaning the patterns, notes on events and playbooks.

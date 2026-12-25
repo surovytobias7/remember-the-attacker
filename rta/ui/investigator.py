@@ -19,7 +19,12 @@ from rta.investigate.world import SECOND, Memory
 from rta.ui import data as D
 
 TAB = "Ask why"
-SHORT = {1: "Why was this customer blocked?", 2: "Is it a confirmed attack?", 3: "Was this step-up right?"}
+SHORT = {
+    1: "Why was this customer blocked?",
+    2: "Is it a confirmed attack?",
+    3: "Was this step-up right?",
+    4: "Which bank taught us that?",
+}
 TOOLS = {
     "open_decision": "Open a decision",
     "open_case_file": "Open a case file",
@@ -31,6 +36,7 @@ KINDS = {
     "decision": ("decision", "decisions"),
     "case_file": ("case file", "case files"),
     "pattern": ("pattern", "patterns"),
+    "withdrawal": ("withdrawal", "withdrawals"),
     "signal": ("signal", "signals"),
     "playbook": ("playbook section", "playbook sections"),
     "card": ("pattern card", "pattern cards"),
@@ -70,10 +76,31 @@ class Claim:
 def intro(session: Mapping[str, Any]) -> str:
     day = D.fmt_ts(datetime.fromisoformat(session["started"]))
     model = plain_markdown(session["model"]["model"])
+    whose = "two banks' detectors, each with a key of its own," if two_banks(session) else "two detectors"
     return (
         f"**A recorded session, not a live one.** An agent ({model}) got this question and nothing else, and"
-        " chose itself what to look up in the memory that two detectors share. Recorded"
+        f" chose itself what to look up in the memory that {whose} share. Recorded"
         f" {day} UTC on FakeMeko, development world {session['memory']['world']}. No model runs here."
+    )
+
+
+def two_banks(session: Mapping[str, Any]) -> bool:
+    """Whether the session is about the exchange of two banks (``rta.investigate.two_banks``)."""
+    return "asked_at" in session["memory"]
+
+
+def logged(session: Mapping[str, Any]) -> str:
+    """The decision at the session's alert in the words of the turn that the investigator opened, or nothing
+    if it opened none."""
+    event = session["question"]["event_id"]
+    return next(
+        (
+            item["found"]["text"]
+            for lookup in session["lookups"]
+            for item in lookup["items"]
+            if item["kind"] == "decision" and item["id"] == event and "text" in item["found"]
+        ),
+        "",
     )
 
 

@@ -2,6 +2,7 @@
 
 The question, then the lookups that the agent chose, code's check and our reading of the answer, all beside
 the answer with its ids. A switch opens the decision itself, from the run that the investigator read about.
+The exchange of two banks is no world of the demo: there it opens the turn that the investigator read.
 """
 
 from __future__ import annotations
@@ -80,6 +81,12 @@ def _tab(demo: D.Demo, why: Why) -> None:
 
 def _alert(session: Any, demo: D.Demo, why: Why) -> None:
     event, world = session["question"]["event_id"], session["memory"]["world"]
+    if I.two_banks(session):  # no world of the demo: the turn itself, as the investigator read it
+        text = I.logged(session)
+        label = f"Open the decision at {event}, as the detector of {session['memory']['asked_at']} logged it"
+        if text and st.toggle(label, key="ask-turn"):
+            st.code(text, language=None, wrap_lines=True)
+        return
     if demo.seed != world:
         st.markdown(f"The alert {event} is in world {world}: [open that world](?world={world}).")
         return
