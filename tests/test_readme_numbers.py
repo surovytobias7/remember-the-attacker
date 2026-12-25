@@ -321,55 +321,91 @@ def test_what_the_investigator_said_of_the_two_banks():
     assert "built its pattern from two bank-b patterns" in said
     assert "bank-b/b-1/pattern-1, was withdrawn by bank-b" in said
     assert "nobody has withdrawn it" in said  # bank A's own pattern
-    lookups = {
-        path.name[:5]: len(json.loads(path.read_text("utf-8"))["lookups"])
-        for path in (ROOT / "rta" / "investigate" / "sessions").glob("ask-*.json")
-    }
-    assert (lookups["ask-4"], lookups["ask-3"]) == (1, 4)
-    assert (
-        "One lookup was enough, because the decision keeps its whole chain; another question took" in README
-    )
     for page in (README, SUBMISSION):
         assert "unasked that one of the two patterns behind" in page
         assert "had been withdrawn; the lesson itself had not." in page
+
+
+def test_what_the_investigator_said_of_several_cases():
+    sessions = list((ROOT / "rta" / "investigate" / "sessions").glob("ask-*.json"))
+    assert len(sessions) == 5
+    assert "has answered five questions on FakeMeko" in SUBMISSION
+    (path,) = (path for path in sessions if path.name.startswith("ask-5-"))
+    session = json.loads(path.read_text("utf-8"))
+    assert [lookup["tool"] for lookup in session["lookups"]] == [
+        "search_patterns",
+        "list_decisions",
+        "open_decision",
+        "open_decision",
+    ]
+    named = {case["case"]: case["advice"] for case in session["answer"]["cases"]}
+    code = session["code_list"]
+    assert named == {case["case"]: case["advice"] for case in code["cases"]}
+    assert list(named.values()) == ["lower_to_hold", "lower_to_hold"]
+    assert not {case["case"] for case in code["indirect"]} & set(named)
+    assert len(code["indirect"]) == 3
+    assert "Code's list also names three cases for a pattern built on the withdrawn one" in SUBMISSION
+    # The other turns that name the pattern: the agent saw six, and said this of all of them.
+    other_turns = session["answer"]["claims"][1]
+    assert other_turns["text"].startswith("In every other turn that names it, the pattern did not count.")
+    assert other_turns["text"].endswith("so there is nothing to undo there.")
+    assert len(other_turns["ids"]) == 6
+    assert (
+        "a withdrawn lesson had touched, it advised to lower two blocks to a hold, as code's list did then."
+    ) in README
+    assert (
+        "a withdrawn lesson had touched, it listed the decisions in which the pattern counted, opened two "
+        "and advised to lower both blocks to a hold, as code's list did then."
+    ) in SUBMISSION
+    nothing_to_undo = "there was nothing to undo in the other turns, but it had seen only a few of them."
+    assert nothing_to_undo in SUBMISSION
+    for page in (README, SUBMISSION):
+        assert "One was a real attack, which neither said; code's list now keeps that block." in page
+    # Since then code's list also looks at what the bank's own analyst confirmed. C0086 is that attack.
+    (world,) = (w for w in result("exchange-review.json")["kinds"]["normal"]["worlds"] if w["seed"] == 101)
+    (attack,) = (case for case in world["cases"] if case["customer"] == "C0086")
+    assert not attack["genuine"]
+    assert (attack["by_actions"], attack["advice"]) == (
+        "lower to a hold",
+        "keep: your analyst has confirmed this attack",
+    )
 
 
 def test_whom_a_withdrawn_mistake_touched():
     counts = result("exchange-review.json")["kinds"]["normal"]
     total = counts["total"]
     (world,) = (world for world in counts["worlds"] if world["seed"] == 101)
-    actions = [case.get("by_actions", case["advice"]) for case in world["cases"]]
-    assert sorted(actions) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
-    lowered = [
-        case["genuine"]
-        for case, advice in zip(world["cases"], actions, strict=True)
-        if advice == "lower to a hold"
+    advice = sorted((case["advice"], case["genuine"]) for case in world["cases"])
+    assert advice == [
+        ("keep: other reasons are enough", False),
+        ("keep: other reasons are enough", True),
+        ("keep: your analyst has confirmed this attack", False),
+        ("keep: your analyst has confirmed this attack", False),
+        ("lower to a hold", True),
     ]
-    assert sorted(lowered) == [False, True]
-    assert (
-        "touched five customers. Two would have been held, not blocked: one was genuine, the other really "
-        "was under attack. Three stay blocked."
-    ) in README
-    assert (
-        "touched five customers. Two blocks would have been holds: one customer was genuine, the other "
-        "really was under attack. Three stay blocked for other reasons."
-    ) in SUBMISSION
+    for page in (README, SUBMISSION):
+        assert (
+            "the mistake touched five customers. Two are attacks that their bank's analyst has confirmed, "
+            "and two were blocked for other reasons too. One is left"
+        ) in page
     changed, worlds = total["with_an_action_changed"], total["worlds"]
-    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on;" in README
+    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on." in README
     release = [
-        case["genuine"]
+        (world["seed"], case["genuine"])
         for world in counts["worlds"]
         for case in world.get("cases", [])
-        if case["genuine"] and case["advice"] == "release, and ask for one more proof"
+        if case["advice"] == "release, and ask for one more proof"
     ]
-    assert len(release) == 2  # one customer in each of two worlds
+    assert len({seed for seed, _ in release}) == len(release) == 3  # one customer in each of three worlds
+    assert sorted(genuine for _, genuine in release) == [False, True, True]
     assert (
-        "in two of these the advice was to release a genuine customer and ask for one more proof." in README
-    )
+        "In three of these the advice was to release the customer with one more proof, and one of them "
+        "really was under attack."
+    ) in README
     assert (
-        "In two of these worlds the advice was to release a genuine customer and ask for one more proof"
-        in SUBMISSION
-    )
+        "In three of these worlds the advice was to release a customer and ask for one more proof: two were "
+        "genuine, one really was under attack"
+    ) in SUBMISSION
     assert (
         f"in {changed} of the {worlds} development worlds such a mistake changed what a case came to, "
         f"{total['cases_changed']} of {total['cases']} cases, {total['genuine_cases_changed']} of them of "

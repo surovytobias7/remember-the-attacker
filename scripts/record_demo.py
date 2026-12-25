@@ -17,7 +17,7 @@ It writes to ``--out`` (default ``data/generated/demo-video``, ignored by git):
 
 The shots' times, the narration, the lower-third captions and the cards are read from the script, so
 a change there changes the video. What the camera shows with which words is in ``film`` below, and the
-text of the README's loop in ``GIF_STORY``. The recorder starts the demo on 127.0.0.1 and drives a
+text of the demo loop in ``GIF_STORY``. The recorder starts the demo on 127.0.0.1 and drives a
 headless Chromium through it, finding places by their text or role. Each view is photographed once, at full
 length and only when it has stopped changing, and a camera then moves over that picture on the
 script's clock. So a busy machine cannot make the scrolling stutter or a shot run late.
@@ -304,7 +304,7 @@ def srt(script: Script) -> str:
 
 # Every figure the narration speaks, what it says happened in this world, and the words that must be on
 # the page it is shown on, or on the page of ``SOURCES`` it comes from. The recorder stops when one is
-# missing. The README's loop repeats the claims of shots 1 and 4. The demo's text has no space between the
+# missing. The demo loop repeats the claims of shots 1 and 4. The demo's text has no space between the
 # name of a run and the label "evaluator's view" beside it.
 # (shot, spoken words, view or source, texts on it)
 FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
@@ -1592,7 +1592,7 @@ def frames_of(video: Path, script: Script) -> list[tuple[str, float, Image.Image
     return out
 
 
-# The README's loop: the seconds each picture stays and what the band says under it.
+# The demo loop: the seconds each picture stays and what the band says under it.
 GIF_FRAME, GIF_FPS = Frame(width=960, demo=600, band=80), 10
 GIF_STORY = (
     (4.0, "One attack, twice. No memory: never flagged. Memory: blocked 13 min before the cash-out."),
@@ -1780,7 +1780,7 @@ def prepare(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Record the silent draft of the demo video.")
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "generated" / "demo-video")
-    parser.add_argument("--gif", type=Path, default=None, help="also write the README's loop to this file")
+    parser.add_argument("--gif", type=Path, default=None, help="also write the demo loop to this file")
     parser.add_argument("--fonts", type=Path, default=None, help="folder with extra fonts (Linux servers)")
     parser.add_argument(
         "--portal", type=Path, default=None, help="folder with pictures of Meko's portal, for their shot"
@@ -1792,7 +1792,7 @@ def main() -> None:
     script = parse_script(SCRIPT.read_text(encoding="utf-8"), portal=args.portal is not None)
     portal = [] if args.portal is None else portal_pictures(portal_files(args.portal))
     args.out.mkdir(parents=True, exist_ok=True)
-    # The files of the last recording, and the README's loop, are replaced only when all the new ones are
+    # The files of the last recording, and the demo loop, are replaced only when all the new ones are
     # complete.
     with tempfile.TemporaryDirectory(prefix="unfinished-", dir=args.out) as unfinished:
         new = Path(unfinished)

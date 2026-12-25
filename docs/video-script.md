@@ -23,7 +23,7 @@ FakeMeko, so recording needs no API key and spends no Meko quota.
 [`scripts/record_demo.py`](../scripts/record_demo.py) records the screen part by itself. It reads the
 shots' times, the narration, the lower-third captions and the cards from this page, so an edit of
 those here changes the video. The "Screen" paragraphs only describe the picture: the camera moves and
-outlines are in the recorder (`film`), and so is the text of the README's loop (`GIF_STORY`).
+outlines are in the recorder (`film`), and so is the text of the demo loop (`GIF_STORY`).
 
 ```
 uv run --with playwright playwright install chromium-headless-shell
@@ -36,7 +36,7 @@ the folder). It stops with a message when a place of a shot is missing from the 
 on a card, is not on its page, so run it again after every change to the demo.
 [`tests/test_ui_recorder.py`](../tests/test_ui_recorder.py) looks for the same places, buttons and figures of
 the demo without a browser. `--preview` makes only the contact sheet; `--gif docs/images/demo.gif` also makes
-the README's loop again. A Linux server without emoji fonts needs `--fonts <folder>` with Noto Color Emoji and Noto Sans Symbols 2.
+the demo loop again. A Linux server without emoji fonts needs `--fonts <folder>` with Noto Color Emoji and Noto Sans Symbols 2.
 
 | File | Use it for |
 |---|---|
