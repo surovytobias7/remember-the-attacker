@@ -185,7 +185,7 @@ missing.
 there: our gateway has no call that deletes one. Of the memories that are there already, the probe keeps no text
 and no id. It writes only their place, score and similarity in an answer.
 
-**It cannot disturb January.** It goes the way of [the live showcase](live-showcase.md): the same lock, ledger,
+**It cannot disturb January.** It goes the way of [the live showcase](live-showcase-runbook.md): the same lock, ledger,
 balance check and dates (not from 31 December 18:00 UTC until the replication's worlds are complete, or its end
 date has passed), and a traffic pool of its own. It leaves the reservations alone. If a write fails half-way,
 the run is logged as failed, and the development datapacks can still be used.

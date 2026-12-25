@@ -160,7 +160,7 @@ def test_connection_failure_names_no_host_or_password(
 
 
 def test_every_connection_sends_keepalives(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A live run can go many minutes between two statements (docs/live-showcase.md).
+    # A live run can go many minutes between two statements (docs/live-showcase-runbook.md).
     given: dict[str, object] = {}
 
     def refuse(*args: object, **kwargs: object) -> None:
