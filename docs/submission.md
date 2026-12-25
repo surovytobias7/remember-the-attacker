@@ -125,8 +125,8 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
-- **On 24 December 2026 four more runs, all on development worlds with rules agents and none a study
-  result:**
+- **On 24 December 2026, besides the small search test above, four more runs, all on development worlds with rules
+  agents and none a study result:**
   - [Two detectors](live-second-detector.md#the-live-result) that share only two Meko datapacks and a signing key. The
     second one started empty and caught 3 of 6 returning attackers; on FakeMeko 3, offline without Meko 0, and with
     Meko but without the signed patterns 1. All three are help-desk resets. A pattern planted without a signature came
@@ -163,7 +163,7 @@ restarted or a second detector rejects what Meko returns. An opt-in mode changes
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
 study and in `rta run`. On live Meko it ran once, on one development world: detector 2 caught 3 of 6 returning
-attackers, as on FakeMeko; counted offline, it catches none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's second tab shows it: a detector that starts
+attackers, as on FakeMeko; counted offline, it catches none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's first tab shows it: a detector that starts
 empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
 On the 20 development worlds, on FakeMeko, a second detector starts empty after the last confirmed attack:
@@ -182,9 +182,33 @@ catches 30 instead of 36, and 1 instead of 7. With Claude agents at cutoffs of 7
 as many genuine customers are flagged, the patterns add one attack or none. The rules agents are counted at their own cutoff, 72. The rule for the Claude count was committed before its code and its run. Neither count is a study
 result ([Claude agents](second-detector-model.md), [rules agents](second-detector.md)).
 
+**Two banks that teach each other.** In the counts above only the first detector teaches. In a [second opt-in
+mode](exchange.md) both do. Each detector signs with a key of its own, so a signature says who signed. A pattern names
+the patterns that it was derived from. And the bank that signed a wrong confirmation can withdraw it: once the signed
+withdrawal is in Meko, the detectors that read it stop using the pattern, also a copy that somebody plants again. On the same development worlds, with rules agents and
+FakeMeko, each bank guards half of the customers. Returning attacks caught, of 120, and genuine customers flagged, of
+2,680:
+
+| | Usual worlds | No identifier reused |
+|---|---|---|
+| each bank alone | 96 (51) | 46 (51) |
+| **both teach each other** | **99** (54) | **58** (53) |
+| a plain list that both can read | 100 (55) | 59 (54) |
+| one detector for both banks | 111 (84) | 59 (83) |
+
+So it helps where nothing is reused, and hardly otherwise. Most of the gain is again the help-desk reset, and it need not
+be Meko. It has not run on live Meko.
+
 The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
 PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and both together
 [105](shared-identifiers.md). Where no identifier is reused, the table adds nothing. This is not a study result either.
+
+**An investigator that reads what the detectors wrote.** In the detector, code decides when Meko is searched. In
+[`rta ask`](investigator.md) a Claude agent decides itself: an analyst asks why a customer was blocked, and the agent
+chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
+cannot write. Code checks that
+every id in the answer came back in a lookup, which shows where a statement comes from, not that it is true. It has
+answered three questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 

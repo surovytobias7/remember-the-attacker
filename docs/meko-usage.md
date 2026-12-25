@@ -50,12 +50,12 @@ attacks with the signed patterns, 34 with Meko but without them, and 36 without 
 genuine customers. These counts are at the study's cutoffs, 89 with Meko and 88 without. At 89 for both, the detector
 without Meko catches 30, not 36, and flags 36 genuine customers, not 47. Where attackers reuse no identifier, the three
 catch 50, 1 and 7 ([Claude agents](second-detector-model.md)). With rules agents it is 71, 49 and 41, and 57, 27 and 0
-without reuse ([rules agents](second-detector.md)). Nearly all of the gain is one attack, the help-desk reset, and a
-plain shared list does as well. The exact identifiers can be shared too, but through
-[a signed table in PostgreSQL](shared-identifiers.md).
+without reuse; both times they flag 42, 40 and 38 genuine customers ([rules agents](second-detector.md)).
+Nearly all of the gain is one attack, the help-desk reset, and a plain shared list does as well. The exact identifiers
+can be shared too, but through [a signed table in PostgreSQL](shared-identifiers.md).
 
-**On live Meko** one such run was made, with rules agents on one development world: 3 of 6 returning attackers, as on
-FakeMeko; counted offline, none without Meko ([the result](live-second-detector.md#the-live-result)). The demo's tab
+**On live Meko** one such run was made, with rules agents on one development world: it caught 3 of 6 returning attackers,
+as on FakeMeko; counted offline, none without Meko ([the result](live-second-detector.md#the-live-result)). The demo's tab
 [Why Meko? A second detector](ui.md#why-meko-a-second-detector) shows one case on FakeMeko.
 
 All counts of this section are on development worlds, and all but the live one on FakeMeko. None is a study result.
@@ -83,7 +83,8 @@ question, which our frozen system does not add, a second live run reached 223
 for other cases' signals (`memory_search`), which does choose: it asks for 3 or 10 of all signals written so far. In the
 live tuning runs live Meko returned a signal of another case that holds every word for 1 of 89 such questions, FakeMeko for
 98 of 98. With the model's answers held and FakeMeko's evidence instead, no action in these two worlds changes, and
-[offline neither the loss nor the extra word changes one](live-ranking.md). It may be what
+[offline neither the loss nor the extra word changes one](live-ranking.md). The tuning runs were not made as a test of
+the ranking; these counts were read from their records afterwards. The halved score may be what
 [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) describes
 ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 

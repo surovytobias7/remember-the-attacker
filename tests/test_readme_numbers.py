@@ -92,7 +92,7 @@ def test_the_second_detector_with_claude_agents():
         f"of 2,680 genuine customers. One that ran all the time caught {caught_['one_detector']}."
     ) in README
     assert caught_["plain_list"] >= caught_["rebuild"]
-    assert "A plain shared list does as well" in README
+    assert f"A plain shared list does about as well: {caught_['plain_list']}." in README
     # The table in the submission: Claude, Claude without reuse, rules agents, rules agents without reuse.
     for name, row in {
         "with the signed patterns": "rebuild",
@@ -159,7 +159,8 @@ def test_the_shared_identifiers():
     ) in SUBMISSION
     assert (
         "With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches "
-        f"more: {caught_['postgres_only']}, against {caught_['rebuild']}."
+        f"more: {caught_['postgres_only']} of {normal['campaigns']}, against {caught_['rebuild']} with A's "
+        "patterns from Meko."
     ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
@@ -269,3 +270,34 @@ def test_the_claude_agents_on_live_meko():
         f"The points for recalled memories changed one action in {counted} case updates, and that one was a "
         "mistake:** a genuine customer was blocked"
     ) in SUBMISSION
+
+
+def test_two_banks_that_teach_each_other():
+    totals = {kind: counts["total"] for kind, counts in result("exchange.json")["kinds"].items()}
+    usual, no_reuse = totals["normal"], totals["no_reuse"]
+    assert usual["campaigns"] == no_reuse["campaigns"] == 120
+    assert usual["genuine_customers"] == no_reuse["genuine_customers"] == 2680
+    alone = {total["genuine_flagged"]["alone"] for total in totals.values()}
+    assert len(alone) == 1  # one number for both kinds in the README
+    assert (
+        f"they catch **{no_reuse['caught']['exchange']} of 120** returning attacks, against "
+        f"{no_reuse['caught']['alone']} when each learns alone; otherwise "
+        f"{usual['caught']['exchange']} against {usual['caught']['alone']}. "
+        f"They flag {no_reuse['genuine_flagged']['exchange']} and "
+        f"{usual['genuine_flagged']['exchange']} of 2,680 genuine customers, against {alone.pop()}."
+    ) in README
+    rows = {
+        "each bank alone": "alone",
+        "**both teach each other**": "exchange",
+        "a plain list that both can read": "plain_list",
+        "one detector for both banks": "one_detector",
+    }
+    for label, row in rows.items():
+        cells = " | ".join(
+            (f"**{total['caught'][row]}**" if row == "exchange" else str(total["caught"][row]))
+            + f" ({total['genuine_flagged'][row]})"
+            for total in (usual, no_reuse)
+        )
+        assert f"| {label} | {cells} |" in SUBMISSION
+    assert "Again a plain list does as well" in README
+    assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())
