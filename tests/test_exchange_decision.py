@@ -311,7 +311,7 @@ def test_nothing_that_runs_a_detector_knows_of_it() -> None:
         " print([m for m in sys.modules if 'exchange_decision' in m])"
     )
     ran = subprocess.run(  # noqa: S603 - our own interpreter and our own words
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+        [sys.executable, "-c", code], capture_output=True, encoding="utf-8", check=True
     )
     assert ran.stdout.strip() == "[]"
 
