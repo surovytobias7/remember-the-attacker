@@ -1,14 +1,28 @@
 # Two detectors that share only Meko, once on live Meko
 
-**Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. This page prepares
-one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko or calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.** All times are UTC.
+On 24 December 2026 one detector learned three attacks and stored them on live Meko as signed patterns. A second one
+started empty and shared only Meko and the signing key with it. It read the patterns there and caught 3 of 6 returning
+attackers before the harm; counted offline, it catches none of them without Meko. Then a pattern was planted that none
+of our detectors had signed. Live Meko returned it in 5 of 5 searches, and a third detector rejected it each time.
 
-> **The question.** One detector learns from the analysts and stores what it learned on Meko. Another one starts
-> empty and can reach nothing of the first but that. Does live Meko give it back in a form that the second detector
-> can check and use, and does it reject a pattern that somebody else put there?
+**What it shows.** Live Meko gave back what one detector had learned, in a form that another one could check and use. And
+the signature told a planted pattern from a real one.
 
-In the project's other live runs one process both wrote the memories and read them, and it kept its own copy of each
-pattern. So they could not show this.
+**What it does not show**
+
+- That only Meko can do this. A plain list that both detectors read [does as well](second-detector.md#in-short).
+- Detectors on several machines, or at the same time. The three ran one after the other in one process.
+- That returning attackers are caught this way in general. The three catches are one attack, the help-desk reset, on
+  one development world whose attackers reuse no identifier. Without the exact identifiers a second detector
+  [misses most others](second-detector.md#what-the-second-detector-lacks).
+- That Meko rejects a planted pattern. Our code does; Meko stores it and returns it like any other.
+
+**Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. The agents follow fixed
+rules. **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko or calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.**
+
+Written before the run, and unchanged: [the question and the rule](#the-question), [what it should
+show](#what-it-should-show), and in [the runbook](live-second-detector-runbook.md)
+[what may be said afterwards](live-second-detector-runbook.md#what-may-be-said-afterwards), the costs and the commands.
 
 <!-- live-result: `rta publish` writes this section, never by hand -->
 
@@ -61,6 +75,27 @@ It took 54 minutes. Every number of this section is from [`results/second-live.j
 
 **Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md), two of them with
 pictures from Meko's own portal.
+
+## What to look at in the portal
+
+On the evening of 24 December 2026, after the run, we opened the turn of `ev-01545` (campaign W2-03) and the four turns
+of detector 3 in Meko's own portal. They say what [the runbook's list](live-second-detector-runbook.md#what-to-open-in-the-portal)
+expects: the block with the two accepted patterns, who signed them and their memory ids, and the planted memory rejected
+because it `carries no signature of our detectors` ([two pictures](three-decisions.md)).
+
+Of the patterns datapack only the overview was opened: it counts 4 memories, but does not show their metadata. For the
+signals datapack the portal counts 350 memories. Together that is 354, and the run was to write
+[179](live-second-detector-runbook.md#what-it-costs): Meko probably adds some of its own, [as after the
+showcase](live-showcase.md#numbers-of-the-portal-that-need-an-explanation).
+
+## The question
+
+> **The question.** One detector learns from the analysts and stores what it learned on Meko. Another one starts
+> empty and can reach nothing of the first but that. Does live Meko give it back in a form that the second detector
+> can check and use, and does it reject a pattern that somebody else put there?
+
+In the project's other live runs one process both wrote the memories and read them, and it kept its own copy of each
+pattern. So they could not show this.
 
 ## The rule
 
@@ -122,153 +157,3 @@ On FakeMeko, of 6 returning campaigns and 134 genuine customers:
 Live Meko ranks otherwise than FakeMeko, and it can leave out a memory that holds every word of the question
 ([seen for signals](live-evidence.md), and [tested](search-probe.md)). The planted pattern holds every word of detector 3's questions. If it never
 comes back, the log says `INCOMPLETE`, and its rejection is not shown.
-
-## What it costs
-
-Counted by the dry run with both `RTA_MEKO_METER_*` settings `false`, as in the earlier live runs. The run may use at
-most its allocation, a quarter more than its count, over all detectors together.
-
-| Bucket | Calls | Allocation | Our monthly cap |
-|---|---|---|---|
-| `turns` | 175 | 219 | 9,000 |
-| `memory_search` | 176 | 220 | 2,500 |
-| `context_search` | 177 | 222 | 2,500 |
-| `memory_add` | 179 | 224 | 30,000 |
-
-About 56 minutes, by calculation: a wait of 14 seconds after the writes of each case update and about 1.2 seconds per
-call. It makes two datapacks, which stay used, of the plan's 50. It also opens 26 conversations; no quota counts
-them.
-
-### What December holds
-
-It takes the place of the December run of [`rta noreuse`](no-reuse.md#what-fits), which was planned for the same
-world with one detector. There is room for one of the two. On 23 December 577 memory searches were left by the
-server's ledger, and about 625 context searches [by the published counts](live-showcase.md#what-it-costs). In this
-order, each run with its count:
-
-| Run | Memory / context searches left before it | Needed to start | Counted |
-|---|---|---|---|
-| `rta showcase` | 577 / 625 | 293 / 415 | 234 / 332 |
-| `rta searchprobe` | 343 / 293 | 20 / 8 | 16 / 6 |
-| `rta secondlive` | 327 / 287 | 220 / 222 | 176 / 177 |
-| `rta library` | 151 / 110 | 0 / 67 | 0 / 53 |
-
-**All four fit.** If the runs before use more than counted:
-
-- with fewer than **244** context searches left before this run, [the pattern library](pattern-library.md) gives way.
-  It is last;
-- with fewer than **220** memory or **222** context searches left, this run gives way: it is refused, and nothing is
-  spent. The library can still run.
-
-A showcase that fails late and is started again takes this run's place in December. This run then comes first in
-January, once worlds 3, 4 and 5 of the replication are complete or from 11 January 00:00, and `rta noreuse` runs
-one world fewer. The dry run prints this table; `--check` reads the real balance.
-
-### If Meko makes no new datapack
-
-From 22 December until the afternoon of the 24th `datapack_create` almost always failed
-([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). The run makes both datapacks before anything
-else:
-
-- **A failure there spends nothing.** The run ends before its first metered call, with exit code 4.
-- **The next start is the same command**, without `--again`. Any other failed run needs a reason.
-- What stays: a line in the live-run log, and one used datapack if the first was made and the second was not. The log
-  says how many were made. Count them again for `--datapacks`.
-
-`rta live check --connect --try-datapacks` ([for January](live-january.md#on-the-day)) makes two datapacks that
-nothing uses, to see whether Meko makes any. It is not needed here: this run's own start is that test, it is as free,
-and a pass would use up two more of the 50 without promising the next two.
-
-**It cannot do with fewer.** The signals and the patterns need a datapack each: in one, signals would take the three
-places of the pattern search, and the gateway refuses it. It cannot take existing ones either. The probes ask for
-empty ones, because the run shows what detector 2 gets from detector 1 and from nobody else, and a datapack that
-served a run is never used again. The showcase needs two new ones as well and runs first: if it got them, this run
-probably gets them too.
-
-## The commands
-
-```sh
-uv run rta secondlive      # FakeMeko: offline and free, a few seconds. The counts above, and the December table
-```
-
-**Live, only on the owner's go.** On the server, in the folder of the showcase, while nothing else uses the Meko
-account. `<n>` is the number of datapacks that the portal lists now. If the portal's usage page shows a count above 0
-this month, add it to the last two commands: `--portal memory_search=<count>`. `<commit>` is a commit of `main` that
-has this page.
-
-```sh
-cd ~/live-showcase     # without that folder: the first line of the showcase's commands makes it
-git fetch origin && git checkout --detach <commit> && uv sync --frozen
-RUNS="$PWD/data/generated/second"; mkdir -p "$RUNS"
-
-RTA_MEKO_MODE=live uv run rta secondlive --check --datapacks <n>   # no Meko call; every line must say ok
-
-systemd-run --user --collect --unit=rta-second --working-directory="$PWD" \
-  --setenv=PATH="$PATH" --setenv=RTA_MEKO_MODE=live --property=RuntimeMaxSec=4h \
-  --property=StandardOutput=append:"$RUNS/second.log" --property=StandardError=append:"$RUNS/second.log" \
-  "$PWD/.venv/bin/rta" secondlive --live-confirm --datapacks <n> --out "$RUNS"
-```
-
-It goes the way of [the live showcase](live-showcase.md) and has its refusals, its time window (no start from 31
-December 18:00 until the replication's worlds are complete or its end date has passed) and its log, with a traffic
-pool of its own. No setting for a key is needed.
-
-| What you see | What to do |
-|---|---|
-| `second run refused (nothing was spent)` | Mend what the line names and start again. |
-| `second run ended before its first metered call` | Meko made no new datapack. Give the same command again later. |
-| `second run failed` | Its calls are spent. Another start needs `--again "<why>"` and the whole allocation. |
-| `INCOMPLETE: ...` in a completed run | Meko did not store or answer that part. Name it, and do not claim it. |
-
-The run's folder holds `live.json` (the result), the decisions and the trace of each detector, and every call. What
-was paid for is written first, after each detector.
-
-## What to look at in the portal
-
-The log names the two datapacks, the catches, and the id of each memory that a catch rests on or that was planted.
-
-1. **Signals datapack, conversations:** `rta-decider second-100-<start>-detector-2, turns 81-120`. Open the turn of
-   `ev-01545` (campaign W2-03; the log names the conversation). It says `BLOCK`, and that two patterns were accepted:
-   which detector's they are, which confirmation they were signed for, and their memory ids. Screenshot: this turn.
-2. **The same with `-detector-3, turns 1-40`:** each of its four turns names the planted memory and why it was
-   rejected: it `carries no signature of our detectors`. Screenshot: one of them.
-3. **Patterns datapack, memories:** three patterns of `rta-decider` with `signed` and `signature` in their metadata,
-   and one of `not-a-detector` without them. Screenshot: a signed one beside the planted one.
-
-The turns hold [the whole decision](live-showcase.md#the-decision-turn), as in the showcase, 40 to a conversation. To
-show that a turn needs none of our files, save its conversation as that page describes. This prints the decision from
-it alone, or compares all its turns with the run's own trace:
-
-```sh
-uv run rta decision conversation.json --event ev-01545
-uv run rta decision conversation.json --trace "$RUNS"/<run id>/detector-2.trace.jsonl
-```
-
-On the evening of 24 December 2026, after the run, the turn of 1. and the four turns of 2. were opened. They say what
-the list expects ([two pictures](three-decisions.md)). Of the patterns datapack only the overview was opened: it counts
-4 memories, but does not show their metadata. For the signals datapack the portal counts 350 memories. Together that is
-354, and the run was to write [179](#what-it-costs): Meko probably adds some of its own, [as after the showcase](live-showcase.md#numbers-of-the-portal-that-need-an-explanation).
-Before anything is published, cut out the account's name, email address and ids.
-
-## What may be said afterwards
-
-Only for a completed run, with the numbers of its own log, and without the parts it calls `INCOMPLETE`:
-
-> On `<date>` two detectors ran on live Meko on one development world, with rules agents. The first learned three
-> attacks from the analysts' confirmations. The second started empty and shared only two Meko datapacks and a signing
-> key with it. It caught `<n>` of 6 returning attackers before the harm; on FakeMeko `<n>`, and offline 0 without Meko
-> and 1 with Meko but without the signed patterns. It flagged `<n>` of 134 genuine customers. A pattern planted
-> without a signature came back in `<n>` of 5 searches and was rejected each time. Exploratory, one development world:
-> not a result of the study.
-
-Do not say:
-
-- that only Meko can do this. A plain list that both detectors read [does as well](second-detector.md#in-short);
-- that the two ran on two machines, or at the same time;
-- that all returning attackers are caught this way. The three catches are one attack, the help-desk reset, and without
-  the exact identifiers a second detector [misses most others](second-detector.md#what-the-second-detector-lacks);
-- that Meko rejects a planted pattern. Our code does. Meko stores it and returns it like any other. Nor is every
-  attack on the memory stopped: whoever has the account's key can still delete memories or crowd out genuine ones
-  ([more](shared-memory.md#what-a-signature-does-not-do)).
-
-Before the live run, say only that this was counted on FakeMeko.

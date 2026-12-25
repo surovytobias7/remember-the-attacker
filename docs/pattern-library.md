@@ -232,7 +232,7 @@ once more. The rule above says what is reported. One count was added after the o
 live run: how many of a query's three answers have the same **text** as on FakeMeko, because patterns with
 the same text can change places freely.
 
-It goes the way of [the live showcase](live-showcase.md) and has its refusals, its time window and its log.
+It goes the way of [the live showcase](live-showcase-runbook.md) and has its refusals, its time window and its log.
 Its calls go into a traffic pool of their own. No case is decided, and no model is called.
 
 | Bucket | Calls | Allocation |

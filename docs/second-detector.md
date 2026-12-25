@@ -170,7 +170,7 @@ Caught by (c) and by (b):
 Two things of the first detector do not reach it.
 
 - **The exact identifiers of confirmed attacks.** They never go to Meko, by design: finding an exact value is a
-  database's job, and Meko ranks queries by identifier badly ([tested](meko-usage.md#who-does-what-sql-and-meko)).
+  database's job, and Meko ranks queries by identifier badly ([tested](meko-features.md#who-does-what-sql-and-meko)).
   In the normal worlds, where attackers come back with old devices, payees and numbers, this is the larger part.
   Handed over outside Meko (d), they raise 71 to 105, with the same 42 genuine customers flagged. Where nothing is
   reused they add nothing.
