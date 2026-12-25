@@ -1,5 +1,6 @@
 """Two detectors that share only Meko, on live Meko once, and the same path as a dry run on FakeMeko
-(``rta secondlive``; docs/live-second-detector.md holds the rule and the runbook).
+(``rta secondlive``; docs/live-second-detector.md holds the rule, docs/live-second-detector-runbook.md the
+commands).
 
 It is row (b) of ``rta.detect.second`` on world 100 without reused identifiers. Detector 1 learns up to the
 handover, on two new datapacks. Detector 2 starts empty on the same datapacks. Each has its own run id, its
@@ -82,7 +83,7 @@ NO_DATAPACKS = "new datapacks could not be made"  # how rta.detect.live begins t
 # ----- what December has left ---------------------------------------------------------------------
 
 # Searches left on 23 December 2026: of memory by the server's ledger, of context by the published counts
-# (docs/live-showcase.md, "What December has left").
+# (docs/live-showcase-runbook.md, "What December has left").
 LEFT = {"memory_search": 577, "context_search": 625}
 # The runs of the month in their order, with the counts of their own dry runs; None is this run.
 QUEUE: tuple[tuple[str, Mapping[str, int] | None], ...] = (

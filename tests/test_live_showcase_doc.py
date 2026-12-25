@@ -1,4 +1,5 @@
-"""docs/live-showcase.md: its commands are commands this ``rta`` takes, and its numbers are the dry run's."""
+"""docs/live-showcase.md and its runbook: the commands are commands this ``rta`` takes, and the numbers are
+the dry run's."""
 
 from __future__ import annotations
 
@@ -18,7 +19,8 @@ from rta.memory.ledger import MONTHLY_CAPS
 from rta.world import generate
 from tests.test_live_january_doc import parsed
 
-TEXT = (Path(__file__).parents[1] / "docs" / "live-showcase.md").read_text("utf-8")
+DOCS = Path(__file__).parents[1] / "docs"
+PAGE, TEXT = ((DOCS / f"live-showcase{part}.md").read_text("utf-8") for part in ("", "-runbook"))
 
 
 def test_every_command_of_the_page_is_one_rta_takes():
@@ -71,6 +73,7 @@ def test_its_numbers_are_the_dry_run_s(monkeypatch, tmp_path):
     assert f"{run['stored']['case_files']} artifacts" in TEXT
     assert (round(run["waits"]["waits"], -1), run["waits"]["settle_seconds"]) == (230, 14)
     assert f"of its {run['stats']['events']:,} events" in TEXT
+    assert parsed(PAGE) == []  # the result page has no commands
     (case,) = [c for c in run["look_at"] if c["case_id"] == "case-0046"]
     assert f"`{case['case_file']}`" in TEXT
     assert f"turn {case['turn']} of {run['stored']['decision_turns']}" in TEXT
@@ -79,8 +82,9 @@ def test_its_numbers_are_the_dry_run_s(monkeypatch, tmp_path):
     assert "`rta-decider showcase-105-..., turns 121-160`" in TEXT
     # The decision turns, as "The decision turn" gives them. The run id is a few characters longer here.
     records = run["stats"]["decision_records"]
+    assert f"all {records['turns']} turns" in PAGE
     assert f"all {records['turns']} turns" in TEXT
     assert (records["turns_shortened"], records["turns_not_complete"]) == (0, 0)
-    (longest,) = re.findall(r"longest turn of world 105 has about ([\d,]+)\.", TEXT)
+    (longest,) = re.findall(r"longest turn of world 105 has about ([\d,]+)\.", PAGE)
     assert records["longest_turn_chars"] == pytest.approx(int(longest.replace(",", "")), abs=100)
-    assert f"limit is {MAX_CHARS:,} characters" in TEXT
+    assert f"limit is {MAX_CHARS:,} characters" in PAGE

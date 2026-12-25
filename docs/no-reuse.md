@@ -161,7 +161,7 @@ It cannot show:
 ## The live run
 
 `rta noreuse --live-confirm --seed <world>` runs one world. It goes the way of
-[the live showcase](live-showcase.md) and has its refusals, its time window and its log, with a traffic pool of
+[the live showcase](live-showcase-runbook.md) and has its refusals, its time window and its log, with a traffic pool of
 its own. It also refuses a world whose turn has not come, or one that has a completed run.
 
 ### What fits
@@ -177,7 +177,7 @@ A run starts only when the month's balance holds its allocation, a quarter more 
 two datapacks. Counted with both `RTA_MEKO_METER_*` settings `false`, as in the earlier live runs.
 
 - **December: none.** After the showcase the month holds one more run of this size, and that is world 100 with
-  [two detectors](live-second-detector.md#what-december-holds).
+  [two detectors](live-second-detector-runbook.md#what-december-holds).
 - **January: four, worlds 101 to 104.** Our cap is 2,500 of each search, and 1,710 are reserved for the study, so
   790 are left. The four take 660, and before the last one 287 are left for its 197. A fifth would not fit. They
   may start once worlds 3, 4 and 5 of the replication are complete, or from 11 January 00:00 UTC. The contest ends
