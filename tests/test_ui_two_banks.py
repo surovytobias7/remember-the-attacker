@@ -50,11 +50,20 @@ def test_the_words_about_the_mistake_are_what_the_replay_shows(told: T.Told) -> 
     # The event with the largest difference is the wrongly confirmed customer's own, and the page says so.
     most = max(story.changed, key=lambda c: c.with_it["score"] - c.without_it["score"])
     assert most.account_id == story.wrong.account_id
-    assert T.mistake_sides(told)[0].more.startswith("the customer confirmed by mistake, ")
+    stood, back = T.mistake_sides(told)
+    assert stood.more.endswith(": the customer confirmed by mistake must prove who they are")
+    assert back.more == "the same moment: the customer is let through"
+    # "Both detectors trust it": it counted in a case of each, and each signed a pattern built on it.
+    wrong = called(story.withdrawn)
+    assert {
+        p["signed_by"] for patterns in story.confirmations.values() for p in patterns
+        if wrong in map(called, p["derived_from"])
+    } == {A, B}  # fmt: skip
+    assert "both detectors trust it" in T.ran(told)
     # Bank A's detector blocked its attack with no pattern; the wrong one counted later in that case.
     assert story.earlier.lineage == ()
     assert called(story.withdrawn) in map(called, story.lesson["derived_from"])
-    assert "The wrong pattern counted in that case too, after the block." in T.ran(told)
+    assert "counted only after its first alarm" in " ".join(T.LIMITS)
 
 
 def test_the_fold_says_what_speaks_against_the_example(told: T.Told) -> None:
@@ -93,7 +102,7 @@ def test_the_picture_is_the_signed_lineage(told: T.Told) -> None:
 def test_the_picture_grows_with_the_story(told: T.Told) -> None:
     states = [[box.state for box in T.boxes(told, step)] for step in (2, 3, 4)]
     assert states == [
-        ["valid", "valid", "open"],
+        ["mistake", "valid", "open"],
         ["withdrawn", "valid", "open"],
         ["withdrawn", "valid", "valid", "valid"],
     ]
@@ -158,30 +167,36 @@ def test_the_way_through_the_tab(
     runs: Path,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    at = _app(runs, monkeypatch, 105)
+    at = _app(runs, monkeypatch, 105, T.TAB)
     assert at.tabs[1].label == T.TAB  # beside the other story of a second detector
+    assert at.main.caption[0].value == T.STATUS
+    assert "One chosen example, not a result" in T.STATUS
+    assert "development world 101" in T.STATUS
+    assert "development world 101" in at.sidebar.markdown[0].value
+    assert not at.sidebar.selectbox  # neither the world nor the switches of the other tabs
+    assert not at.sidebar.toggle
     opened = _words(_tab(at))
     assert "Two banks teach each other" in opened
-    assert "always development world 101, whatever the sidebar says" in opened
     assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
 
     _press(at, T.START)
     text = _words(_tab(at))
-    assert "Bank B's analyst made a mistake" in text
-    assert "One chosen example, not a result" in text
+    assert "Bank B's analyst confirmed a genuine customer as an attack." in text
+    assert "in the shared memory, and both detectors trust it. Withdraw it." in text
     assert _notes(at).count("signed") == 2
 
     _press(at, T.WITHDRAW)
     text = _words(_tab(at))
-    assert "Withdrawn, and signed by Bank B" in text
+    assert "Bank B has withdrawn the pattern." in text
+    assert "in 65 case updates and counted it 0 times" in text
     assert "Step-up, score 56" in text
     assert "Allowed, score 0" in text
-    assert text.count("counted it 0 times") == 2
+    assert text.count("counted it 0 times") == 3  # in one line, and for each detector in the fold
     assert _notes(at).count("withdrawn") == 1
 
     _press(at, T.CONFIRM)
     text = _words(_tab(at))
-    assert "Bank B's detector stopped an attack with what Bank A had learned" in text
+    assert "Bank B's detector stopped an attack with Bank A's pattern" in text
     assert "Blocked only at the harm" in text
     assert "Blocked in time" in text
     rows = _tab(at).table[0].value
@@ -199,33 +214,3 @@ def _notes(at: Any) -> list[str]:
     (chart,) = _tab(at).get("plotly_chart")
     notes = [n["text"] for n in json.loads(chart.proto.spec)["layout"]["annotations"]]
     return [re.sub(r"</?b>", "", n.split("<br>")[-1]) for n in notes if "<br>" in n]
-
-
-def test_the_lesson_opens_the_tab_that_shows_its_result(
-    runs: Path,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Its button is above the tabs, and the page opens on another one."""
-    at = _app(runs, monkeypatch, 105)
-    assert _tabs(at).tab_container.default_tab_index == 0
-    before = _tabs(at).id
-    at.button(key="lesson-start").click().run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
-    # Only new tabs open on their default, and tabs are new when their identity is.
-    opened = _tabs(at).id
-    assert opened != before
-    at.button(key="lesson-confirm").click().run()
-    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
-    assert _tabs(at).id == opened  # the viewer stays in the tab that they are in
-
-
-def _tabs(at: Any) -> Any:
-    def containers(block: Any) -> Any:
-        for child in getattr(block, "children", {}).values():
-            if getattr(child, "type", "") == "tab_container":
-                yield child
-            yield from containers(child)
-
-    found = next(containers(at.main))
-    return found.proto

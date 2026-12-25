@@ -30,13 +30,13 @@ START, WITHDRAW, CONFIRM, AGAIN = (
     "Let both detectors run", "Withdraw the mistake", "Confirm Bank A's attack", "Back to the start",
 )  # fmt: skip
 RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
-EXAMPLE = (
-    f"**One chosen example, not a result:** always development world {S.SEED}, whatever the sidebar says."
-    " Rules agents, FakeMeko."
+STATUS = (  # the line under the page's title
+    f"**One chosen example, not a result**: two synthetic banks (development world {S.SEED}, no reused device"
+    " or payee), rule-based agents, and FakeMeko, a stand-in for Meko. Wave 3 of the attacks is not shown."
 )
+WORLD = f"This tab always shows development world {S.SEED}."  # in the sidebar, in place of its picker
 VIEW = (
-    "Attackers reuse no device or payee in this world. Who is a genuine customer and when the harm is done is"
-    " the evaluator's view."
+    "Who is a genuine customer and when the harm is done is the evaluator's view: the detectors never see it."
 )
 
 
@@ -109,7 +109,7 @@ class Box:
     name: str
     bank: str
     lines: tuple[str, ...]
-    state: str  # "valid", "withdrawn" or "open"
+    state: str  # "valid", "mistake" (it still counts), "withdrawn" or "open"
     parents: tuple[str, ...]
 
 
@@ -125,15 +125,14 @@ def boxes(told: Told, step: int) -> list[Box]:
         signed, day = pattern["signed_by"], _day(pattern["confirmed_at"])
         lines, state = (f"confirmed {day}",), "valid"
         if name == mistake:
-            lines, state = ("a genuine customer,", f"confirmed {day} by mistake"), "valid"
-            if step > 2:
-                state = "withdrawn"
+            lines = ("a genuine customer,", f"by mistake, {day}")
+            state = "mistake" if step == 2 else "withdrawn"
         elif name == lesson and step < 4:
             lines, state = (f"blocked {_day(story.earlier.decision['ts'])}",), "open"
         elif name not in {called(p) for p in story.lesson["derived_from"]} | {lesson}:
             if step < 4:
                 continue
-            lines = (f"for the attack stopped {_day(story.stopped.decision['ts'])}",)
+            lines = ("the attack stopped", f"on {_day(story.stopped.decision['ts'])}")
         title = f"{BANKS[signed]}'s attack" if state == "open" else name
         above = tuple(called(p) for p in pattern["derived_from"] if called(p) in told.pictured)
         found.append(Box(title, signed, lines, state, above))
@@ -154,42 +153,40 @@ def later(told: Told) -> int:
 
 def opening() -> str:
     return (
-        "**Two banks teach each other. They share only Meko.** Each detector signs what its own analyst"
-        " confirms, and uses what the other has signed. You are the analyst of both."
+        "**Two banks teach each other. They share only Meko.** Each has its own fraud detector, its own"
+        " analyst and its own signing key. You are the analyst of both."
     )
 
 
 HOW = (
-    "**Each bank has a key of its own.** The trace says who confirmed what, and what it was derived from.",
+    "**An analyst confirms an attack.** The bank's detector signs its steps and writes them to Meko. The"
+    " other bank can use them.",
     "**Meko holds how an attack went,** step by step. It never holds whose account it was.",
-    "**An analyst can be wrong.** Then the bank that signed takes it back, and nobody uses it any more.",
+    "**An analyst can be wrong.** Then the bank withdraws its pattern, and nobody uses it any more.",
 )
 
 
 def ran(told: Told) -> str:
-    story = told.story
-    learner, teacher = BANKS[story.learner], BANKS[story.teacher]
     return (
-        f"**{learner}'s analyst made a mistake:** a genuine customer, confirmed as an attack. On"
-        f" {_day(story.earlier.decision['ts'])} {teacher}'s detector blocked an attack. The wrong pattern"
-        " counted in that case too, after the block. Take it back."
+        f"**{BANKS[told.story.learner]}'s analyst confirmed a genuine customer as an attack.** The wrong"
+        " pattern is now in the shared memory, and both detectors trust it. Withdraw it."
     )
 
 
 def taken_back(told: Told) -> str:
     story = told.story
     return (
-        f"**Withdrawn, and signed by {BANKS[story.withdrawn['signed_by']]}.** Both detectors reject the"
-        " pattern from then on, also the copy that somebody plants again. Now look at the attack that"
-        f" {BANKS[story.teacher]}'s detector blocked: it was real."
+        f"**{BANKS[story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject it,"
+        f" even when somebody plants a copy. Next: {BANKS[story.teacher]}'s detector has blocked an attack,"
+        " and it was a real one. Confirm it."
     )
 
 
 def stopped(told: Told) -> str:
     story, attack = told.story, told.story.stopped
     return (
-        f"**{BANKS[story.learner]}'s detector stopped an attack with what {BANKS[story.teacher]} had"
-        f" learned,** {attack.minutes_before_the_harm} minutes before the harm. Its analyst confirmed it, so"
+        f"**{BANKS[story.learner]}'s detector stopped an attack with {BANKS[story.teacher]}'s pattern,**"
+        f" {attack.minutes_before_the_harm} minutes before the harm. Its analyst confirmed that one too, so"
         " each bank has now built on the other's patterns."
     )
 
@@ -208,11 +205,13 @@ def mistake_sides(told: Told) -> tuple[Side, Side]:
     example it is a later event of the customer who was confirmed by mistake."""
     most = max(told.story.changed, key=lambda c: c.with_it["score"] - c.without_it["score"])
     own = most.account_id == told.story.wrong.account_id
-    whose = f"{'the customer confirmed by mistake' if own else 'another genuine customer'}, {when(most.ts)}"
+    whose = "the customer confirmed by mistake" if own else "another genuine customer"
     return (
-        Side("If the mistake stood", _scored(most.with_it), whose),
-        Side("Withdrawn", _scored(most.without_it), "the same event"),
-    )
+        Side("If the mistake stood", _scored(most.with_it),
+             f"{when(most.ts)}: {whose} {MEANS[most.with_it['action']]}"),
+        Side("Withdrawn", _scored(most.without_it),
+             f"the same moment: the customer {MEANS[most.without_it['action']]}"),
+    )  # fmt: skip
 
 
 def attack_sides(told: Told) -> tuple[Side, Side]:
@@ -220,14 +219,36 @@ def attack_sides(told: Told) -> tuple[Side, Side]:
     # Both scores are of the same event: the one at which the taught detector acts.
     then = f"{attack.minutes_before_the_harm} minutes before the harm: score"
     return (
-        Side("Without your confirmation", told.silent_result, f"{then} {told.silent['score']}, not enough"),
+        Side("Without your confirmation", told.silent_result,
+             f"{then} {told.silent['score']}, and a block needs {CUTOFF}"),
         Side("With it", f"{RESULTS[attack.decision['action']]} in time",
              f"{then} {attack.decision['score']}, with {teacher}'s pattern"),
     )  # fmt: skip
 
 
+MEANS = {
+    "allow": "is let through",
+    "step_up": "must prove who they are",
+    "hold": "must wait for the analyst",
+    "block": "is blocked",
+}
+
+
 def _scored(decision: Mapping[str, Any]) -> str:
     return f"{RESULTS[decision['action']]}, score {decision['score']}"
+
+
+def refused(told: Told) -> str:
+    """The same in one line."""
+    met = sum(found.updates for found in told.story.refused.values())
+    counted = sum(found.counted for found in told.story.refused.values())
+    return (
+        f"**From then on** the detectors met the pattern or its copy in {met} case updates and counted it"
+        f" {counted} times."
+    )
+
+
+REFUSALS = "What each detector did with the withdrawn pattern"
 
 
 def refusals(told: Told) -> list[str]:
@@ -273,19 +294,17 @@ def trace_rows(told: Told) -> list[dict[str, str]]:
 
 
 REASONS = {"genuine_customer": "genuine customer", "wrong_events": "wrong events"}
-TRACE = (
-    "**The chain behind that block, from the trace.** A withdrawn parent does not undo the bank's own"
-    " confirmation."
-)
+CHAIN = "The chain behind that block, from the trace: who signed what, and when"
+TRACE = "A withdrawn parent does not undo the bank's own confirmation."
 
 
 def picture_note(told: Told, step: int) -> str:
-    text = "An arrow leads from a pattern to a case in which it counted."
+    text = "An arrow means: this pattern counted in that case."
     if step < 4:
-        text += " The dotted box is not in Meko yet: only a confirmed attack becomes a signed pattern."
+        text += " The dotted box is not in Meko yet: only a confirmed attack becomes a pattern."
     if step == 4:
         text += f" {later(told)} later patterns build on {called(told.story.lesson)} too; they are not drawn."
-    return text
+    return f"{text} {VIEW}"
 
 
 LIMITS = (

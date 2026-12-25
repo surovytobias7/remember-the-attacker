@@ -216,7 +216,7 @@ Postgres." (37 words)
 
 ### 11. What the memory holds (2:57-3:07)
 
-**Screen:** tab "Meko context", with the fold "What the system learned, and what it could not find" opened: "What
+**Screen:** tab "More", then "Meko context", with the fold "What the system learned, and what it could not find" opened: "What
 the system learned, and who confirmed it" and its four boxes: the analyst's confirmation, the pattern card that
 code wrote to the knowledge base, the later case that matched the pattern, and the cases with no confirmed
 pattern behind them. This shot is the slot for pictures of Meko's portal.
