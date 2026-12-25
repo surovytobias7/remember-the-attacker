@@ -157,7 +157,8 @@ def test_a_datapack_in_the_place_of_a_memory_is_refused(docs, tmp_path):
 def test_every_line_that_a_run_can_write_may_be_published():
     lines = [
         "decider of bank-a stopped calling Meko (ledger: run budget for context_search is used up (60))",
-        "watcher stopped calling Meko (meko: None)", "searches without an answer: 3 of 101",
+        "watcher stopped calling Meko (meko: None)", "reader stopped calling Meko (meko: None)",
+        "searches without an answer: 3 of 101",
         "2 of 101 listings of the withdrawals not read", "1 withdrawals that did not reach Meko",
         "4 decision turns logged without the whole decision", "4 decision turns that name no signer",
         "1 new conversations not opened", "2 case files not stored", "5 memories never seen in a listing",

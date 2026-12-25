@@ -33,7 +33,7 @@ _MEMORY = Maybe(rules._text(rules.UUID))
 _TIME = rules._text(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 _PER_BANK = dict.fromkeys(BANKS, rules._whole)
 _N = r"\d{1,6}"
-_WHO = rf"(?:{'|'.join(AGENT_NAMES)}) of (?:{_BANK})|{WATCHER}|{SOMEBODY}"
+_WHO = rf"(?:{'|'.join(AGENT_NAMES)}) of (?:{_BANK})|{WATCHER}|{SOMEBODY}|reader"
 LINES = (
     rf"(?:{_WHO}) stopped calling Meko \((?:{rules._WHY})\)",
     rf"(?:searches without an answer|memories not stored|decision turns not stored): -?{_N} of {_N}",

@@ -159,7 +159,8 @@ with them, in 23 minutes. Both runs were complete, with the calls and the block 
    uv run rta exchange --publish data/generated/exchange/<run>
    ```
 
-A complete run is never run again, also not for a better number.
+A complete run is never run again, also not for a better number. Afterwards the investigator can be asked [who taught
+Bank B](investigator.md#on-live-meko).
 
 <!-- live-result: `rta exchange --publish` writes this section, never by hand -->
 

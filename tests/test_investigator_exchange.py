@@ -18,7 +18,8 @@ from rta.detect.exchange import PATTERN_DOMAIN, WITHDRAWAL, WITHDRAWAL_DOMAIN, n
 from rta.detect.shared_patterns import canonical
 from rta.investigate import agent, session, two_banks
 from rta.investigate.lookups import LISTING, READS, Desk
-from rta.memory import MekoError
+from rta.memory import MekoError, MemoryGateway
+from rta.memory.errors import StorageFailed
 from rta.ui import investigator as I
 from tests.test_investigator import (
     ORDERS,
@@ -281,10 +282,25 @@ def test_a_turn_that_lies_about_a_signer_or_a_withdrawal_is_corrected(fresh):
     assert "Its text agrees with its data." in check(a, a)  # the control
     assert "the turn names a signer whose key is none of the banks' keys" in check(a, stranger)
     assert "the turn names another signer, but the key is that of bank-b" in check(a, b)
+    assert "the turn names no signer, but the key is that of bank-a" in check("signed_by=bank-a", "x=y")
     # A withdrawal that Meko does not hold, although the turn says so.
     lied = check(f"key={a} run=a-1 ", f"key={a} run=a-9 ")
     assert "bank-a/a-9/pattern-1: nobody has withdrawn it" in lied
     assert "It is bank-a/a-1/pattern-1." in lied  # what the memory itself says, by its signature
+
+
+def test_an_error_of_this_machine_is_no_fault_of_the_turn(fresh, monkeypatch):
+    real = MemoryGateway.recall_pattern_candidates
+
+    async def recall(self, query, *more):
+        raise StorageFailed("the ledger") if ITS_WORDS in query else await real(self, query, *more)
+
+    monkeypatch.setattr(MemoryGateway, "recall_pattern_candidates", recall)
+    lookup = look_up(fresh, ("open_decision", EVENT))[0]
+    assert (lookup["status"], lookup["message"]) == (
+        "failed",
+        "what came back cannot be read (StorageFailed)",
+    )
 
 
 def test_a_turn_without_the_exchanges_part_is_read_as_before(fresh):
