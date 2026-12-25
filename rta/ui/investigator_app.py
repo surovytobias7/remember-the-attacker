@@ -52,7 +52,8 @@ def _tab(demo: D.Demo, show: D.Showcase | None, why: Why) -> None:
         required=True,
     )
     session = sessions[number]
-    st.markdown(CSS + f"#### “{session['question']['text']}”", unsafe_allow_html=True)
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(f"#### “{I.plain_markdown(session['question']['text'])}”")
     st.caption(I.intro(session))
     left, right = st.columns([2, 3], gap="medium")
     with left:

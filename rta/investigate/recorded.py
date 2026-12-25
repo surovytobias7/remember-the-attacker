@@ -28,7 +28,8 @@ READING: dict[int, dict[str, str]] = {
     2: {
         RIGHT: "No, it matches no confirmed attack. The customer was genuine, and the forged pattern had"
         " been aimed at them.",
-        IMPRECISE: "Again support calls: ev-01031 was a chat.",
+        IMPRECISE: "Two signed patterns, it says, but the memory holds three. The decision had recalled only"
+        " two, so the third was never compared. And of its support calls, ev-01031 was a chat.",
         MISSING: "It read one decision, so it repeats the detector's verdict on the forgery without having"
         " the signature checked again. It does not say that the new payee came almost two days before"
         " the support contacts; the decision gives no times.",
@@ -37,7 +38,8 @@ READING: dict[int, dict[str, str]] = {
         RIGHT: "By the rules a score of 64 asks for a step-up. It leaves open that the customer is genuine,"
         " and they were. It opened the case file, and the sha256 fits.",
         IMPRECISE: "Nothing it read says to call the check routine: that is its own advice under two valid"
-        " ids. It asks about a login on the new device, but no login was part of this decision.",
+        " ids, one of an unsigned card. The login it asks about came four minutes after the decision. It"
+        " quotes the rule for one unusual channel, but two raised this score.",
         MISSING: "The support playbook's own step-up section. Its searches did not bring it; it used the one"
         " on phishing, and says so.",
     },

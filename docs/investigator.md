@@ -1,9 +1,9 @@
 # An investigator that answers from Meko alone
 
-**Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows nothing
-but the question chooses what to look up in the detectors' shared memory, and answers with the ids that it
-relied on. Code runs every lookup and checks the answer. The agent changes no score and stores no memory. It
-runs on FakeMeko, our stand-in for Meko, not live Meko.
+**Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows only the
+question chooses what to look up in the detectors' shared memory, and answers with the ids it relied on. Code
+runs every lookup and checks the answer. The agent changes no score and stores no memory. It runs on FakeMeko,
+our stand-in, not live Meko.
 
 ## Three questions, asked once each
 
@@ -12,8 +12,8 @@ confirmed attacks as signed patterns. A stranger plants a fourth, unsigned. The 
 later. A [rule](../rta/investigate/world.py) written beforehand picked three of its alerts.
 
 The [sessions](../rta/investigate/sessions/) of 25 December 2026 are the only ones. Every statement gives only
-ids that came back. **That does not make it right**, so we compared the answers with the events and labels,
-which the agent never saw:
+ids that came back. **That does not make it right**, so we compared them with the events and labels, which the
+agent never saw:
 
 **1. Why was this customer blocked, and who taught us that?**
 
@@ -27,7 +27,8 @@ which the agent never saw:
 
 - **Right.** No, it matches no confirmed attack. The customer was genuine, and the forged pattern had been
   aimed at them.
-- **Imprecise.** Again support calls: ev-01031 was a chat.
+- **Imprecise.** Two signed patterns, it says, but the memory holds three. The decision had recalled only two,
+  so the third was never compared. And of its support calls, ev-01031 was a chat.
 - **Missing.** It read one decision, so it repeats the detector's verdict on the forgery without having the
   signature checked again. It does not say that the new payee came almost two days before the support
   contacts; the decision gives no times.
@@ -36,8 +37,9 @@ which the agent never saw:
 
 - **Right.** By the rules a score of 64 asks for a step-up. It leaves open that the customer is genuine, and
   they were. It opened the case file, and the sha256 fits.
-- **Imprecise.** Nothing it read says to call the check routine: that is its own advice under two valid ids.
-  It asks about a login on the new device, but no login was part of this decision.
+- **Imprecise.** Nothing it read says to call the check routine: that is its own advice under two valid ids,
+  one of an unsigned card. The login it asks about came four minutes after the decision. It quotes the rule
+  for one unusual channel, but two raised this score.
 - **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
   phishing, and says so.
 
@@ -45,37 +47,35 @@ Three questions measure no accuracy. The prompt is unchanged since; a test compa
 
 ## What it can look up
 
-The decision logged at an event, its case file, and by meaning the patterns, the notes on single events and
-the playbooks. After eight lookups it must answer.
+The decision logged at an event, its case file, and by meaning the patterns, notes on events and playbooks.
+After eight lookups it must answer.
 
 **It cannot write.** It names a lookup and gives one string, and code checks both. The connection refuses
-every tool that is not a read, except to open the conversation that Meko wants for a search.
+every tool that is not a read, except to open the conversation that a search needs.
 
 **What comes back is not trusted.** Beside each item stands what code verified, such as a pattern's
 signature. A test plants a memory that gives orders: even a model that obeys them reaches no other tool.
 
 ## What the check says
 
-It marks a statement that lists no id, or gives one that no lookup returned. It says if code had
-rejected an id, and computes each opened case file's sha256 again. It shows **where a statement comes from, not
-that it is true**. Decision turns are not signed.
+It marks a statement that lists no id, or gives one that no lookup returned. It says if code had rejected an
+id, and computes each case file's sha256 again. It shows **where a statement comes from, not that it is
+true**. Decision turns are not signed.
 
 ## To see it
 
-In the [demo](ui.md), the tab **Ask why** shows the sessions and opens each alert in the second detector's
-replay. In a terminal, without a model:
+In the [demo](ui.md), the tab **Ask why** shows the sessions and opens each alert. In a terminal, without
+a model:
 
 ```sh
 uv run rta ask --session rta/investigate/sessions/ask-1-20261225T033949Z.json
 ```
 
-A new question calls the pinned Claude model of the [model agents](model-mode.md) up to nine times, plus
-retries. `--dry-run` calls none. The CLI's home is `~/.rta/claude-ask` unless `RTA_CLAUDE_HOME` names another.
+A new question calls the pinned [Claude model](model-mode.md) up to nine times, plus retries. `--dry-run` calls
+none. The CLI's home is `~/.rta/claude-ask`, or `RTA_CLAUDE_HOME`.
 
 ```sh
 uv run rta ask --question 1 --memory fake
 ```
-
-A session holds no key, so it alone proves no signature.
 
 Code: [`rta/investigate/`](../rta/investigate/). Tests: `tests/test_investigator*.py`.

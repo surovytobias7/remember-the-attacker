@@ -40,7 +40,7 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         if number > 1:
             at.segmented_control(key="ask-question").set_value(number).run()
         shown = _words(_tab(at))
-        assert session["question"]["text"] in shown
+        assert I.plain_markdown(session["question"]["text"]) in shown
         assert "A recorded session, not a live one." in shown
         assert "FakeMeko, development world 105. No model runs here." in shown
         for claim in session["answer"]["claims"]:

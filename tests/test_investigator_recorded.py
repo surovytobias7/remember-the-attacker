@@ -29,7 +29,7 @@ def replay():
     return second.read(second.NORMAL, world.SEED)
 
 
-def test_each_question_was_asked_once_and_nothing_was_left_out():
+def test_each_question_has_one_answered_session():
     files = sorted(p.name for p in recorded.FOLDER.iterdir())
     assert files == [f"{s['session']}.json" for s in SESSIONS.values()]
     assert list(SESSIONS) == [1, 2, 3] == list(recorded.READING)
@@ -110,6 +110,15 @@ def test_reading_2_the_forged_pattern(replay):
     assert asyncio.run(second_bait(replay)) == alert["account_id"]
     assert [lookup["tool"] for lookup in session["lookups"]] == ["open_decision"]
     assert "support calls" in session["answer"]["claims"][3]["text"]
+    # It says two signed patterns. The memory holds three, and this decision had recalled two of them.
+    assert session["answer"]["claims"][2]["text"].startswith("Two patterns are properly signed")
+    signed = {
+        item["cite"][1]
+        for item in SESSIONS[1]["lookups"][1]["items"]
+        if item["kind"] == "pattern" and item["code_check"].startswith("signature valid")
+    }
+    assert signed == {f"detector-1/pattern-{n}" for n in (1, 2, 3)}
+    assert signed - set(re.findall(r"detector-1/pattern-\d", _decision(session))) == {"detector-1/pattern-2"}
     assert not re.search(r"\d\d:\d\d|2026", _decision(session))
 
 
@@ -121,7 +130,10 @@ async def second_bait(replay):
 
 def test_reading_3_the_step_up(replay):
     session = SESSIONS[3]
-    (alert,) = _events(replay, "ev-00977")
+    alert, login_after = _events(replay, "ev-00977", "ev-00980")
+    assert login_after["event_type"] == "login"
+    assert login_after["device_fp"] == alert["device_fp"]
+    assert _minutes(alert, login_after) == 4
     assert alert["account_id"] not in {c["victim_account_id"] for c in replay.truth.campaigns}
     assert session["checks"]["case_files"][0]["status"] == "matches"
     came = json.dumps([lookup["items"] for lookup in session["lookups"]])
@@ -137,6 +149,10 @@ def test_reading_3_the_step_up(replay):
     case = session["lookups"][1]["items"][0]["found"]["case_file"]
     login = next(c for c in case["channels"] if c["channel"] == "login")
     assert (login["risk"], login["evidence_ids"]) == (0, [])
+    assert [c["channel"] for c in case["channels"] if c["risk"]] == ["device", "support"]
+    assert "on a single channel" in session["answer"]["claims"][3]["text"]
+    (card,) = [i for i in session["lookups"][2]["items"] if i["id"] in said["ids"]]
+    assert "it is not signed" in card["code_check"]
     cited = {i for lookup in session["lookups"] for item in lookup["items"] for i in item["cite"]}
     assert "PB-SUPPORT/Step-up" not in cited
     assert "PB-AITM/Step-up" in session["answer"]["claims"][5]["ids"]
@@ -184,6 +200,15 @@ def test_no_word_of_the_model_or_of_meko_becomes_html_or_markdown():
     assert "<script" not in step + claim
     assert "\n" not in I.claim_html(I.Claim("✓", I._plain(bad), (), ()))
     assert I.plain_markdown("a_b [x](y) <i>") == r"a\_b \[x\]\(y\) \<i\>"
+    # The table's cells and the box with the check are Markdown.
+    session = json.loads(json.dumps(SESSIONS[3]))
+    session["lookups"][1]["items"][0].update(id=bad, code_check=bad)
+    session["checks"]["case_files"][0]["sha256"] = bad
+    row = I.returned(session)[1]
+    assert row["Id"] == row["What code found"] == I.plain_markdown(bad)
+    assert I.plain_markdown(bad) in I.verdict(session)
+    failed = {**session, "answer": None, "outcome": "failed", "reason": bad}
+    assert I.verdict(failed) == f"**No answer** (failed: {I.plain_markdown(bad)})."
 
 
 def test_a_second_session_for_a_question_or_a_changed_one_is_refused(tmp_path, monkeypatch):

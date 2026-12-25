@@ -67,9 +67,10 @@ class Claim:
 
 def intro(session: Mapping[str, Any]) -> str:
     day = D.fmt_ts(datetime.fromisoformat(session["started"]))
+    model = plain_markdown(session["model"]["model"])
     return (
-        f"**A recorded session, not a live one.** An agent ({session['model']['model']}) got this question"
-        " and nothing else, and chose itself what to look up in the memory that two detectors share. Recorded"
+        f"**A recorded session, not a live one.** An agent ({model}) got this question and nothing else, and"
+        " chose itself what to look up in the memory that two detectors share. Recorded"
         f" {day} UTC on FakeMeko, development world {session['memory']['world']}. No model runs here."
     )
 
@@ -136,8 +137,10 @@ def verdict(session: Mapping[str, Any]) -> str:
     """Code's check in a line or two."""
     checks = session["checks"]
     if session["answer"] is None:
-        return f"**No answer** ({session['outcome']}: {session['reason']})."
-    files = [f"Case file {short(f['sha256'])}: {FILES[f['status']]}." for f in checks["case_files"]]
+        return f"**No answer** ({session['outcome']}: {plain_markdown(session['reason'])})."
+    files = [
+        f"Case file {plain_markdown(short(f['sha256']))}: {FILES[f['status']]}." for f in checks["case_files"]
+    ]
     return " ".join(
         [
             f"**Code's check:** {checks['backed']} of {len(checks['claims'])} statements give only ids"
@@ -158,13 +161,13 @@ def all_good(session: Mapping[str, Any]) -> bool:
 
 
 def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:
-    """Every item that came back, for the table."""
+    """Every item that came back, for the table, whose cells are Markdown."""
     return [
         {
             "Step": str(lookup["n"]),
             "What": KINDS.get(item["kind"], (item["kind"],))[0],
-            "Id": short(item["id"]),
-            "What code found": _plain(item["code_check"]),
+            "Id": plain_markdown(short(item["id"])),
+            "What code found": plain_markdown(item["code_check"]),
         }
         for lookup in session["lookups"]
         for item in lookup["items"]
