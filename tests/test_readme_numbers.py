@@ -77,7 +77,9 @@ def test_what_only_memory_caught():
 
 def test_agents_against_fixed_rules():
     agents, rules = (result("eval.json")["arms"][arm]["caught_before_by_wave"]["2"] for arm in ("A", "B0"))
-    assert (f"Claude agents caught {agents} returning attacks, fixed rules {rules}.") in README
+    assert (
+        f"model agents against plain rules (H5, {agents} against {rules}) showed no confirmed" in SUBMISSION
+    )
 
 
 def test_the_second_detector_with_claude_agents():
@@ -158,10 +160,6 @@ def test_the_shared_identifiers():
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
     assert caught_["postgres_only"] > caught_["rebuild"]
-    assert (
-        "Where attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without "
-        "Meko gives an empty detector more"
-    ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
     assert "Where no identifier is reused, the table adds nothing." in SUBMISSION
@@ -173,10 +171,6 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         round(total["by_cutoff"][cutoff]["rebuild"]["flagged"] / total["genuine_flagged"]["model"]["rebuild"])
         for cutoff in ("80", "72")
     ]
-    assert (
-        "in the first it is all but gone if the detector flags "
-        f"about {times[0]} to {times[1]} times as many genuine customers"
-    ) in README
     assert (
         f"at cutoffs of 72 and 80, where about {times[1]} and {times[0]} times as many genuine customers "
         "are flagged, the patterns add one attack or none."
@@ -293,7 +287,10 @@ def test_two_banks_that_teach_each_other():
     resets = no_reuse["by_playbook"]["A5"]
     gain = no_reuse["caught"]["exchange"] - no_reuse["caught"]["alone"]
     assert resets["exchange"] - resets["alone"] >= 0.9 * gain
-    assert "In the first and the last row nearly all the gain is against help-desk resets" in README
+    assert (
+        "In the first and the last row nearly all the gain is against one attack, the help-desk reset"
+        in README
+    )
     rows = {
         "each bank alone": "alone",
         "**both teach each other**": "exchange",
@@ -323,7 +320,7 @@ def test_what_the_investigator_said_of_the_two_banks():
     assert "nobody has withdrawn it" in said  # bank A's own pattern
     for page in (README, SUBMISSION):
         assert "unasked that one of the two patterns behind" in page
-        assert "had been withdrawn; the lesson itself had not." in page
+    assert "had been withdrawn; the lesson itself had not." in SUBMISSION
 
 
 def test_what_the_investigator_said_of_several_cases():
@@ -351,18 +348,17 @@ def test_what_the_investigator_said_of_several_cases():
     assert other_turns["text"].endswith("so there is nothing to undo there.")
     assert len(other_turns["ids"]) == 6
     assert (
-        "a withdrawn lesson had touched, it advised to lower two blocks to a hold, as code's list did then."
-    ) in README
-    assert (
-        "a withdrawn lesson had touched, it listed the decisions in which the pattern counted, opened two "
-        "and advised to lower both blocks to a hold, as code's list did then."
+        "a withdrawn lesson had touched, it listed the bank's decisions in the cases in which the pattern "
+        "counted, opened the two in which it did and advised to lower both blocks to a hold, as code's list "
+        "did then."
     ) in SUBMISSION
     nothing_to_undo = "there was nothing to undo in the other turns, but it had seen only a few of them."
     assert nothing_to_undo in SUBMISSION
-    for page in (README, SUBMISSION):
-        assert "One was a real attack, which neither said; code's list now keeps that block." in page
+    assert "One was a real attack, which neither said; code's list now keeps that block." in SUBMISSION
+    assert "Both questions about the two banks were asked before each bank had a datapack" in SUBMISSION
+    assert "All five recorded answers are [judged there](docs/investigator.md), errors included." in README
     # Since then code's list also looks at what the bank's own analyst confirmed. C0086 is that attack.
-    (world,) = (w for w in result("exchange-review.json")["kinds"]["normal"]["worlds"] if w["seed"] == 101)
+    (world,) = (w for w in result("exchange-review.json")["kinds"]["no_reuse"]["worlds"] if w["seed"] == 101)
     (attack,) = (case for case in world["cases"] if case["customer"] == "C0086")
     assert not attack["genuine"]
     assert (attack["by_actions"], attack["advice"]) == (
@@ -389,7 +385,6 @@ def test_whom_a_withdrawn_mistake_touched():
             "and two were blocked for other reasons too. One is left"
         ) in page
     changed, worlds = total["with_an_action_changed"], total["worlds"]
-    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on." in README
     release = [
         (world["seed"], case["genuine"])
         for world in counts["worlds"]
@@ -399,8 +394,8 @@ def test_whom_a_withdrawn_mistake_touched():
     assert len({seed for seed, _ in release}) == len(release) == 3  # one customer in each of three worlds
     assert sorted(genuine for _, genuine in release) == [False, True, True]
     assert (
-        "In three of these the advice was to release the customer with one more proof, and one of them "
-        "really was under attack."
+        f"in {worlds} months it was to release three customers, with one more proof, and one of them really "
+        "was under attack."
     ) in README
     assert (
         "In three of these worlds the advice was to release a customer and ask for one more proof: two were "

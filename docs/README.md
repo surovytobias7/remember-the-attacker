@@ -28,5 +28,5 @@ The other pages are the record behind these: they are there to be looked up, not
 | where it breaks | [harder months](stress-worlds.md), [nothing reused](no-reuse.md), [a genuine customer with an attacker's identifier](shared-identifier-stress.md) |
 
 [The first live session](live-day.md), [January](live-january.md) and the pages named `*-runbook` are our own checklists
-for runs on live Meko; [live runs](live-runs.md), [live tuning](live-tuning.md) and [the live cutoff](live-tau.md)
-describe the code for them; [the live search order](live-ranking.md) is an offline count. Pages named `v2-*` are an unfinished next version, and nothing in the README rests on it.
+for runs on live Meko; [the two banks' record](exchange-record.md) holds the rule of their count and the runbook of
+their live run; [live runs](live-runs.md), [live tuning](live-tuning.md) and [the live cutoff](live-tau.md) describe the code for them; [the live search order](live-ranking.md) is an offline count. Pages named `v2-*` are an unfinished next version, and nothing in the README rests on it.

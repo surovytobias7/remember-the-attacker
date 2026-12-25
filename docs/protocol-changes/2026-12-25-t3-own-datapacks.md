@@ -18,7 +18,7 @@ of both banks.
 
 **The rule, written before anything was counted in the new layout.**
 
-- All rows of [the count](../exchange.md#the-rule-of-the-count) and of the review list are counted again on the same
+- All rows of [the count](../exchange-record.md#the-rule-of-the-count) and of the review list are counted again on the same
   development worlds, and every decision of every row is compared with the old layout's.
 - The new layout replaces the old one whatever the numbers say, and every changed number is published with the reason.
 - The one exception is that something breaks: in the row "exchange" of either kind, more than two attacks fewer are

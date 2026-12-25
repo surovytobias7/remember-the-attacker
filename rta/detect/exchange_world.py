@@ -1,5 +1,5 @@
-"""Two banks, each with a detector and an analyst of its own, on one development world (docs/exchange.md, "The
-rule of the count", committed before this module).
+"""Two banks, each with a detector and an analyst of its own, on one development world
+(docs/exchange-record.md, "The rule of the count", committed before this module).
 
 Both detectors run on the world's clock, in lockstep (:func:`lockstep`): before every event of either bank,
 both analysts say what is due, and then the detector whose customer it is handles the event. So the result

@@ -1,4 +1,4 @@
-"""``rta exchange --count``: what two detectors get from each other, by the rule in docs/exchange.md.
+"""``rta exchange --count``: what two detectors get from each other, by the rule in docs/exchange-record.md.
 
 The rule was committed before this module and before the first count.
 

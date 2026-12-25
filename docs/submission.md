@@ -228,8 +228,9 @@ cannot write. Code checks that every id in the answer came back in a lookup, whi
 not that it is true. Asked once about a block at one of the two banks, it named the other bank as the teacher, and
 added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not.
 
-Asked once, as Bank B, which of that bank's cases a withdrawn lesson had touched, it listed the decisions in which the
-pattern counted, opened two and advised to lower both blocks to a hold, as code's list did then. One was a real attack,
+Asked once, as Bank B, which of that bank's cases a withdrawn lesson had touched, it listed the bank's decisions in
+the cases in which the pattern counted, opened the two in which it did and advised to lower both blocks to a hold, as
+code's list did then. One was a real attack,
 which neither said; code's list now keeps that block. Code's list also names three cases for a pattern built on the
 withdrawn one, and the agent did not. [It said](investigator.md#a-question-about-several-cases) that there was nothing
 to undo in the other turns, but it had seen only a few of them. Both questions about the two banks were asked before
