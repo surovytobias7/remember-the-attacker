@@ -52,7 +52,9 @@ def test_the_page_is_written_from_the_committed_files():
 
 
 def test_the_page_is_short():
-    assert len([word for word in TEXT.split() if re.search(r"\w", word)]) <= 900
+    read = re.sub(r"^!\[.*\n\n_[^_]+_$|^- \*\*Pictures\.(?:.|\n  )*$", "", TEXT, flags=re.MULTILINE)
+    assert read.count("Meko's portal") == 0  # the pictures and what is said about them do not count
+    assert len([word for word in read.split() if re.search(r"\w", word)]) <= 900
     assert "—" not in TEXT  # no em dash
 
 
@@ -178,6 +180,7 @@ def _line(data: dict[str, Any], event_id: str) -> dict[str, Any]:
         ("the forgery pushed out pattern 3", lambda d, r: r["planted"]["last_search"].pop()),
         ("one point short", lambda d, r: _line(d, MISS)["decision_record"].update(cutoff=73)),
         ("the catch is the run's", lambda d, r: r["catches"][1].update(score=80)),
+        ("the pictures are of this run", lambda d, r: r.update(run_id="another run")),
         ("too low without Meko", lambda d, r: r["catches"][1]["scores"].update(without_meko=72)),
     ],
 )
