@@ -79,8 +79,8 @@ CASE_TOOLS: Mapping[str, str] = {
     " knowledge-base passages, by meaning. Argument: a description in words.",
     LIST_DECISIONS: "The decision turns that name our own detector's run, in the cases in which one pattern"
     " counted: the event, the case, the action, and whether the pattern counted there. To see why, open the"
-    " decision. Argument: the pattern's full name, such as bank-x/x-1/pattern-99, from the `cite` list of an item that"
-    " came back.",
+    " decision. Argument: the pattern's full name, such as bank-x/x-1/pattern-99, from the `cite` list of an"
+    " item that came back.",
 }
 
 READS = frozenset(
