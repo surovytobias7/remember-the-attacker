@@ -117,8 +117,8 @@ true**. Decision turns are not signed.
 
 ## To see it
 
-In the [demo](ui.md), the tab **Ask why** shows the sessions, question 4 first, and opens each alert. In a terminal, without
-a model:
+In the [demo](ui.md), the tab **Ask why** shows the sessions, question 4 first, and opens each alert. In a
+terminal, without a model:
 
 ```sh
 uv run rta ask --session rta/investigate/sessions/ask-1-20261225T033949Z.json
