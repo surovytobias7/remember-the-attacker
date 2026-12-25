@@ -6,9 +6,10 @@ Standard library only, and the same bytes on every run; a test compares the comm
 this script draws. The picture has its own background and follows the reader's light or dark setting with
 it, so text and background always change together, also where a page's theme and the system's differ.
 
-It is a simplification of the diagram in ``docs/submission.md`` ("Architecture"), which also shows the
-prefilter, the opt-in parts, the evaluator, and that the decider's one search serves the agents too: they
-never search Meko themselves, and code hands them only the patterns it has verified.
+It shows the opt-in mode in which two banks teach each other (``docs/exchange.md``). The diagram in
+``docs/submission.md`` ("Architecture") shows the one detector of the study in detail: the prefilter, the
+evaluator, and that the decider's one search serves the agents too: they never search Meko themselves, and
+code hands them only the patterns it has verified.
 """
 
 from __future__ import annotations
@@ -17,18 +18,17 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images" / "architecture.svg"
-WIDTH, HEIGHT = 770, 416
+WIDTH, HEIGHT = 770, 450
 TITLE, SMALL = 15, 12.5  # font sizes
 CHAR = 0.52  # a generous average width of a character, in font sizes, for the check that a text fits
 
 DESCRIPTION = (
-    "Bank events go to four channel agents, one each for login, device, transaction and support. The "
-    "agents write risk signals to the shared memory on Meko, are told of the confirmed patterns that code "
-    "verified, and give their risks to the decider. The decider searches Meko for signals and for patterns "
-    "of confirmed attacks, code checks every hit, and "
-    "each case update is logged there as a trace. Exact identifiers are matched apart from Meko, in "
-    "PostgreSQL or in process, for the agents and the decider. When the analyst confirms an attack, its "
-    "steps go to Meko as a pattern and its identifiers to the exact matches."
+    "Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank bank events "
+    "go to four channel agents, one each for login, device, transaction and support, which write signals to "
+    "Meko. A decider searches Meko, code checks every hit, and each decision is logged there as a turn. An "
+    "analyst confirms an attack, which becomes a pattern signed with the bank's own key, or takes a mistake "
+    "back with a signed withdrawal. Exact identifiers stay in the bank. Below Meko an investigator agent, "
+    "which can only read, answers the question why."
 )
 
 STYLE = """
@@ -82,60 +82,47 @@ def _arrow(*points: tuple[float, float], both: bool = False) -> str:
     return f'<path class="line" d="M{path}" marker-end="url(#head)"{start}/>'
 
 
+def _bank(name: str, x: float, meko: float) -> list[str]:
+    """One bank: a frame with its four boxes, and arrows to Meko's edge at ``meko``."""
+    w, near = 220, x + 220 if meko > x else x
+    out = [_rect("page", x, 16, w, 418, 12), _text(x + w / 2, 40, name, "title", w - 20)]
+    out += _box(x + 14, 54, w - 28, 80, "Four channel agents", "login · device", "transaction · support")
+    out += _box(x + 14, 158, w - 28, 80, "Decider", "score 0 to 100: allow,", "step-up, hold or block")
+    out += _box(x + 14, 262, w - 28, 80, "Analyst", "confirms an attack, or", "takes a mistake back")
+    out += _box(x + 14, 362, w - 28, 58, "Exact identifiers", "stay in the bank", kind="sql")
+    middle = x + w / 2
+    out += [_arrow((middle, 134), (middle, 152)), _arrow((middle, 238), (middle, 256))]
+    inside, gap = (near - 14, meko - 6) if meko > x else (near + 14, meko + 6)
+    out += [_arrow((inside, 94), (gap, 94)), _arrow((inside, 302), (gap, 302))]
+    # The decider reads and writes: the arrow has a head at both ends.
+    start = inside + 6 if meko > x else inside - 6
+    out += [_arrow((start, 198), (gap, 198), both=True)]
+    return out
+
+
 def draw() -> str:
-    left, right = 190, 575  # the two stores are as wide as the agents and the decider together
+    left, right = 285, 485  # Meko's edges, between the two banks
     out = [_rect("page", 0.5, 0.5, WIDTH - 1, HEIGHT - 1, 12)]
-    # The two stores: exact matches above, Meko below.
-    out += _box(left, 20, right - left, 70, "PostgreSQL: exact matches",
-                "the same device, payee, caller number or server",
-                "(optional: the study matched them in process)", kind="sql")  # fmt: skip
-    out += [_rect("meko", left, 272, right - left, 124)]
-    out += [_text(left + 14, 294, "Meko: shared memory", "title", 200, "start")]
-    out += [_text(right - 14, 294, "(FakeMeko in the study)", "small", 175, "end")]
-    cell = (right - left - 2 * 12 - 2 * 10) / 3
+    out += _bank("Bank A", 16, left) + _bank("Bank B", 534, right)
+    out += [_rect("meko", left, 16, right - left, 326)]
+    out += [_text((left + right) / 2, 40, "Meko: shared memory", "title", right - left - 8)]
     for i, (title, *lines) in enumerate(
         (
-            ("Signals", "what each", "agent noticed"),
-            ("Traces", "one turn per", "case update"),
-            ("Patterns", "confirmed", "attacks' steps"),
+            ("Signals", "what an agent noticed"),
+            ("Decision turns", "each score with its why"),
+            ("Signed patterns", "a confirmed attack's steps"),
+            ("Signed withdrawals", "“that was a mistake”"),
         )
     ):
-        out += _box(left + 12 + i * (cell + 10), 306, cell, 78, title, *lines, kind="cell")
-    # The way of an event, from left to right.
-    out += _box(20, 134, 130, 84, "Bank events", "login · device", "transaction", "support")
-    out += _box(190, 134, 180, 84, "Four channel agents", "one per channel,", "rules or Claude Opus")
-    out += _box(410, 134, 165, 84, "Decider", "scores each case", "from 0 to 100")
-    out += _box(615, 134, 125, 84, "Decision", "allow · step-up", "hold · block")
-    out += _box(615, 296, 125, 84, "Analyst", "confirms an attack", "(simulated)")
-    out += [
-        _arrow((150, 176), (184, 176)),
-        _arrow((370, 176), (404, 176)),
-        _arrow((575, 176), (609, 176)),
-        # Identifiers: from the events and from a confirmed attack to the exact matches, and the result.
-        _arrow((85, 134), (85, 55), (184, 55)),
-        _arrow((740, 338), (755, 338), (755, 55), (581, 55)),
-        _arrow((280, 90), (280, 128)),
-        _arrow((492.5, 90), (492.5, 128)),
-        # Meko: the agents write and are told of the patterns that code verified, the decider searches and
-        # logs, a confirmed attack becomes a pattern.
-        _arrow((280, 224), (280, 266), both=True),
-        _arrow((440, 224), (440, 266), both=True),
-        _arrow((615, 338), (581, 338)),
-    ]
-    out += [
-        _text(137, 47, "identifiers", "small", 100),
-        _text(668, 47, "identifiers", "small", 150),
-        _text(594, 330, "steps", "small", 38),
-        _text(290, 241, "write signals;", "small", 138, "start"),
-        _text(290, 257, "get verified patterns", "small", 138, "start"),
-        _text(450, 241, "search and log;", "small", 122, "start"),
-        _text(450, 257, "code checks hits", "small", 122, "start"),
-    ]
+        out += _box(left + 9, 54 + 71 * i, right - left - 18, 63, title, *lines, kind="cell")
+    out += _box(left, 372, right - left, 62, "Investigator", "answers “why?”, only reads")
+    out += [_arrow(((left + right) / 2, 342), ((left + right) / 2, 366))]
     body = "\n".join(out)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
         f'viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-labelledby="title desc">\n'
-        f'<title id="title">How the detector works</title>\n<desc id="desc">{escape(DESCRIPTION)}</desc>\n'
+        f'<title id="title">How two banks share a memory</title>\n'
+        f'<desc id="desc">{escape(DESCRIPTION)}</desc>\n'
         f"<style>{STYLE}</style>\n"
         '<defs><marker id="head" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" '
         'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="head" d="M0 0 L8 4 L0 8 Z"/>'

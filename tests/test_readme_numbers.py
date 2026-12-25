@@ -85,14 +85,12 @@ def test_the_second_detector_with_claude_agents():
     total = kinds["normal"]["total"]
     assert (total["campaigns"], total["genuine_customers"]) == (120, 2680)
     caught_, flagged = total["caught"]["model"], total["genuine_flagged"]["model"]
+    cells = [f"{caught_[row]} ({flagged[row]})" for row in ("without_meko", "plain_list")]
     assert (
-        f"caught **{caught_['rebuild']} of 120** returning attacks with A's patterns, "
-        f"{caught_['no_rebuild']} with Meko but without them and {caught_['without_meko']} without Meko; "
-        f"it flagged {flagged['rebuild']}, {flagged['no_rebuild']} and {flagged['without_meko']} "
-        f"of 2,680 genuine customers. One that ran all the time caught {caught_['one_detector']}."
+        "| [A detector that starts empty](docs/second-detector-model.md), Claude agents | "
+        f"{cells[0]} | **{caught_['rebuild']}** ({flagged['rebuild']}) | {cells[1]} |"
     ) in README
-    assert caught_["plain_list"] >= caught_["rebuild"]
-    assert f"A plain shared list does about as well: {caught_['plain_list']}." in README
+    assert caught_["plain_list"] >= caught_["rebuild"]  # "a plain list helps as much"
     # The table in the submission: Claude, Claude without reuse, rules agents, rules agents without reuse.
     for name, row in {
         "with the signed patterns": "rebuild",
@@ -174,7 +172,8 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         for cutoff in ("80", "72")
     ]
     assert (
-        f"If we flag about {times[0]} to {times[1]} times as many genuine customers, "
+        "If the detector that starts empty flags "
+        f"about {times[0]} to {times[1]} times as many genuine customers, "
         "the patterns add one attack or none."
     ) in README
     assert (
@@ -277,15 +276,15 @@ def test_two_banks_that_teach_each_other():
     usual, no_reuse = totals["normal"], totals["no_reuse"]
     assert usual["campaigns"] == no_reuse["campaigns"] == 120
     assert usual["genuine_customers"] == no_reuse["genuine_customers"] == 2680
-    alone = {total["genuine_flagged"]["alone"] for total in totals.values()}
-    assert len(alone) == 1  # one number for both kinds in the README
-    assert (
-        f"they catch **{no_reuse['caught']['exchange']} of 120** returning attacks, against "
-        f"{no_reuse['caught']['alone']} when each learns alone; otherwise "
-        f"{usual['caught']['exchange']} against {usual['caught']['alone']}. "
-        f"They flag {no_reuse['genuine_flagged']['exchange']} and "
-        f"{usual['genuine_flagged']['exchange']} of 2,680 genuine customers, against {alone.pop()}."
-    ) in README
+    for label, total in {
+        "[Two banks that teach each other](docs/exchange.md), fixed rules": usual,
+        "The same banks, attackers reuse no device or payee": no_reuse,
+    }.items():
+        caught_, flagged = total["caught"], total["genuine_flagged"]
+        assert (
+            f"| {label} | {caught_['alone']} ({flagged['alone']}) | **{caught_['exchange']}** "
+            f"({flagged['exchange']}) | {caught_['plain_list']} ({flagged['plain_list']}) |"
+        ) in README
     rows = {
         "each bank alone": "alone",
         "**both teach each other**": "exchange",
@@ -299,5 +298,5 @@ def test_two_banks_that_teach_each_other():
             for total in (usual, no_reuse)
         )
         assert f"| {label} | {cells} |" in SUBMISSION
-    assert "Again a plain list does as well" in README
+    assert "Yes, but a plain list helps as much." in README
     assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())
