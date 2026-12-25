@@ -295,7 +295,10 @@ def _print_review(counted: Mapping[str, Any]) -> None:
             f"\n{words}\n{n['with_a_mistake']} of {n['worlds']} worlds have a mistake. It counted in"
             f" {n['cases']} cases of {n['with_a_case_touched']} worlds, and changed what {n['cases_changed']}"
             f" of them come to, in {n['with_an_action_changed']} worlds"
-            f" ({n['genuine_cases_changed']} of genuine customers).\n{same} of {n['decisions']} scores"
+            f" ({n['genuine_cases_changed']} of genuine customers).\nThe bank's own analyst had confirmed"
+            f" {n['cases_confirmed']} of the cases. The list advises to change {n['changes_advised']}, in"
+            f" {n['with_a_change_advised']} worlds ({n['genuine_changes_advised']} of genuine customers)."
+            f"\n{same} of {n['decisions']} scores"
             " without the pattern are those of the replay in which nobody made the mistake."
         )
     print("\nExploratory, on development worlds with rules agents and FakeMeko: not a result of the study.")

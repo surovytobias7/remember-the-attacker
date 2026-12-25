@@ -338,9 +338,13 @@ def test_whom_a_withdrawn_mistake_touched():
     counts = result("exchange-review.json")["kinds"]["normal"]
     total = counts["total"]
     (world,) = (world for world in counts["worlds"] if world["seed"] == 101)
-    advice = [case["advice"] for case in world["cases"]]
-    assert sorted(advice) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
-    lowered = [case["genuine"] for case in world["cases"] if case["advice"] == "lower to a hold"]
+    actions = [case.get("by_actions", case["advice"]) for case in world["cases"]]
+    assert sorted(actions) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
+    lowered = [
+        case["genuine"]
+        for case, advice in zip(world["cases"], actions, strict=True)
+        if advice == "lower to a hold"
+    ]
     assert sorted(lowered) == [False, True]
     assert (
         "touched five customers. Two would have been held, not blocked: one was genuine, the other really "

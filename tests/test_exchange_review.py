@@ -18,12 +18,24 @@ from rta.cli import main
 from rta.detect import exchange_review as R
 from rta.detect import exchange_review_run as run
 from rta.detect import exchange_story as story
-from rta.detect.exchange import Ref
+from rta.detect.exchange import _iso
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
-from rta.detect.exchange_review import KEEP, LOOK, LOWER, NOTHING, PROOF, RELEASE, Held, Outcome, Own, review
+from rta.detect.exchange_review import (
+    CONFIRMED,
+    KEEP,
+    LOOK,
+    LOWER,
+    NOTHING,
+    PROOF,
+    RELEASE,
+    Confirmation,
+    Held,
+    Outcome,
+    Own,
+    review,
+)
 from rta.detect.exchange_world import PACKS, PATTERNS, RUNS, A, B, Wrong, bank, wrong_confirmation
 from rta.detect.features import epoch
-from rta.detect.feed import feed_from_campaigns
 from rta.detect.second import KINDS, World, read
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.memory import FakeMeko, MekoError, MemoryGateway
@@ -78,8 +90,15 @@ def own(done: Run) -> dict[str, dict[str, Own]]:
     return {name: R.case_list(side.pipeline.decisions) for name, side in done.sides.items()}
 
 
-def of(name: str, held: Helds, own: Mapping[str, Mapping[str, Own]]) -> R.Review:
-    return review(name, held[name], own[name], {RUNS[name]})
+def of(name: str, held: Helds, own: Mapping[str, Mapping[str, Own]], *confirmed: Confirmation) -> R.Review:
+    """The list. Without ``confirmed`` it is the one of the two actions alone."""
+    return review(name, held[name], own[name], {RUNS[name]}, confirmed)
+
+
+@pytest.fixture(scope="module")
+def said(done: Run) -> dict[str, tuple[Confirmation, ...]]:
+    """What each bank's own analyst confirmed."""
+    return {name: R.confirmations(side.result()) for name, side in done.sides.items()}
 
 
 def row(found: R.Review, customer: str) -> R.Row:
@@ -325,7 +344,7 @@ def test_the_pattern_is_told_by_its_hash_and_not_by_its_name(
     assert row(of(B, edited(held, BLOCKED, renamed), own), "C0020").advice == LOWER
     [lesson] = held[B].withdrawn
     for other in ({"sha256": "0" * 64}, {"signer": "0" * 64}, {"run": "b-2"}, {"pattern_id": "pattern-2"}):
-        another: dict[Ref, Any] = {dataclasses.replace(lesson, **other): {}}
+        another = {dataclasses.replace(lesson, **other): held[B].withdrawn[lesson]}
         assert of(B, held | {B: dataclasses.replace(held[B], withdrawn=another)}, own).rows == ()
 
 
@@ -393,6 +412,114 @@ def test_the_advice_is_a_rule_of_two_actions(then: str, without: str, advice: st
     assert advice in R.ADVICE
 
 
+# ----- the bank's own confirmations ---------------------------------------------------------------
+
+
+Says = dict[str, tuple[Confirmation, ...]]
+
+
+def test_what_the_bank_s_analyst_confirmed_stays(
+    world: World, wrong: Wrong, held: Helds, own: dict[str, dict[str, Own]], said: Says
+) -> None:
+    plain, found = ({n: of(n, held, own, *(said[n] if on else ())) for n in (A, B)} for on in (False, True))
+    rows = {one.customer: one for name in (A, B) for one in found[name].rows}
+    assert {customer: one.advice for customer, one in rows.items()} == {
+        "C0020": LOWER, "C0086": CONFIRMED, "C0077": CONFIRMED, "C0069": KEEP, "C0055": KEEP,
+    }  # fmt: skip
+    # Bank B's analyst confirmed the attack on C0086 a day after the block, before the withdrawal.
+    attacked = rows["C0086"]
+    assert attacked.shown.then == Outcome("block", 88)
+    assert attacked.confirmed_at == epoch(attacked.shown.ts) + 24 * 3600 < wrong.withdrawn_at
+    assert (attacked.by_actions, rows["C0077"].by_actions) == (LOWER, KEEP)
+    # No label is used: C0069 was attacked too, but no analyst has confirmed that.
+    [silent] = [c for c in world.truth.campaigns if c["victim_account_id"] == "C0069"]
+    assert not silent["analyst_confirmed"]
+    # The cases of the list and all that is said of them are the same, and only the advice is another one.
+    for name in (A, B):
+        for part in ("rows", "indirect"):
+            before = {one.case_id: one for one in getattr(plain[name], part)}
+            after = {
+                one.case_id: dataclasses.replace(
+                    one, advice=one.by_actions or one.advice, confirmed_at=None, by_actions=""
+                )
+                for one in getattr(found[name], part)
+            }
+            assert before == after
+    look = {one.customer for name in (A, B) for one in found[name].indirect if one.advice == LOOK}
+    assert look == {"C0139", "C0126"}
+
+
+def test_only_what_was_known_when_the_list_was_made_counts(
+    held: Helds, own: dict[str, dict[str, Own]]
+) -> None:
+    case = own[B][BLOCKED].case_id
+    moment = max(epoch(one.ts) for one in own[B].values())
+    assert moment > max(epoch(why["at"]) for why in held[B].withdrawn.values())
+
+    def advice(named: str, at: int, withdrawn_at: int | None = None) -> str:
+        return row(of(B, held, own, Confirmation(frozenset({named}), at, withdrawn_at)), "C0020").advice
+
+    assert advice(case, moment - 1) == CONFIRMED
+    assert advice(case, moment) == LOWER
+    assert advice(case, 0, withdrawn_at=moment) == LOWER
+    assert advice(case, 0, withdrawn_at=moment + 1) == CONFIRMED
+    assert advice(next(one.case_id for one in own[B].values() if one.case_id != case), 0) == LOWER
+    # A list right after a withdrawal later than every decision: the withdrawal is the moment.
+    [(lesson, why)] = held[B].withdrawn.items()
+    late = held | {B: dataclasses.replace(held[B], withdrawn={lesson: {**why, "at": _iso(moment + 60)}})}
+    found = of(B, late, own, Confirmation(frozenset({case}), moment + 59))
+    assert row(found, "C0020").advice == CONFIRMED
+
+
+def test_the_withdrawn_confirmation_itself_does_not_count(
+    wrong: Wrong, held: Helds, own: dict[str, dict[str, Own]], said: Says
+) -> None:
+    [mistake] = [one for one in said[B] if one.withdrawn_at is not None]
+    assert (mistake.at, mistake.withdrawn_at) == (wrong.confirmed_at, wrong.withdrawn_at)
+    assert all(one.withdrawn_at is None for one in said[A])
+    same = dataclasses.replace(mistake, cases=frozenset({own[B][BLOCKED].case_id}))
+    assert row(of(B, held, own, same), "C0020").advice == LOWER
+
+
+def test_any_event_of_the_case_is_enough(done: Run) -> None:
+    """Also one at which nothing was new, so that the detector logged no turn."""
+    result = done.sides[B].result()
+    quiet = next(d for d in result.decisions if d["case_id"] and not d["agent_called"])
+    loose = next(d for d in result.decisions if not d["case_id"])
+    feed = [
+        {"event_ids": [loose["event_id"], quiet["event_id"], "x"], "confirmed_at": 1, "withdrawn_at": None}
+    ]
+    one = dataclasses.replace(result, stats={"feed": feed})
+    assert R.confirmations(one) == (Confirmation(frozenset({quiet["case_id"]}), 1),)
+
+
+def test_the_bank_needs_no_turn_to_know_its_own_confirmation(
+    held: Helds, own: dict[str, dict[str, Own]]
+) -> None:
+    gone = held | {
+        B: dataclasses.replace(held[B], turns=[m for m in held[B].turns if event_of(m) != BLOCKED])
+    }
+    one = row(of(B, gone, own, Confirmation(frozenset({own[B][BLOCKED].case_id}), 0)), "C0020")
+    assert (one.advice, one.by_actions) == (CONFIRMED, LOOK)
+    assert run.note(one) == f"on 1 Jan 00:00; {BLOCKED}: {R.NO_TURN}"
+    allowed = R.Row("C0001", "case-0001", NOTHING, one.shown, one.looks)
+    assert R._confirmed(allowed, {"case-0001": 1}) == allowed
+
+
+def test_the_mistake_is_never_a_reason_to_change_a_confirmed_attack() -> None:
+    """In the count: what the list still advises to change, and the one of it that is an attack."""
+    for kind in KINDS:
+        cases = [(w["seed"], case) for w in COUNTED[kind]["worlds"] for case in w.get("cases", ())]
+        changes = [(seed, case) for seed, case in cases if run.advised(case)]
+        assert all("by_actions" in case for _, case in cases if case["advice"] == CONFIRMED)
+        attacked = [(seed, case["customer"], case["advice"]) for seed, case in changes if not case["genuine"]]
+        assert attacked == [(107, "C0150", PROOF)]
+        total = COUNTED[kind]["total"]
+        assert len(changes) == total["changes_advised"] == 5
+        assert total["cases_changed"] - total["changes_advised"] == 1  # C0086 in world 101
+        assert sum(case["advice"] == CONFIRMED for _, case in cases) == total["cases_confirmed"] == 8
+
+
 # ----- reading Meko -------------------------------------------------------------------------------
 
 
@@ -418,9 +545,9 @@ def test_without_the_withdrawals_or_the_turns_there_is_no_list(
 
     monkeypatch.setattr(FakeMeko, f"_{tool}", refuse)
     assert asyncio.run(R.read_meko(gateway(done.store), done.public)) is None
-    decisions = {name: side.pipeline.decisions for name, side in done.sides.items()}
+    results = {name: side.result() for name, side in done.sides.items()}
     with pytest.raises(RuntimeError, match="no review list"):
-        asyncio.run(run.of(world, done.store, done.public, decisions))
+        asyncio.run(run.of(world, done.store, done.public, results))
 
 
 def test_a_conversation_that_cannot_be_read_leaves_its_decisions_to_look_at(
@@ -470,6 +597,10 @@ def test_the_command_prints_both_lists(capsys: pytest.CaptureFixture[str]) -> No
         assert set(re.findall(r"^  (C\d{4})  ", text, re.MULTILINE)) == TOUCHED[name]
     assert re.search(r"C0020  8 Nov 16:39 +blocked, 86 +without it held, 79 +lower to a hold", second)
     assert "Evaluator's view, no part of the advice: genuine are C0020, C0055." in said
+    assert "what the bank's own analyst has confirmed stays" in said
+    assert re.search(r"C0086  7 Nov 19:20 .+ keep: your analyst has confirmed.+\n +on 8 Nov 19:20\n", said)
+    assert "  indirect, only for a look: C0126." in second
+    assert "  indirect, confirmed by its analyst: C0008, C0070." in second
     assert "A detector's turn is not signed" in said
     assert "FakeMeko" in said
 
@@ -481,7 +612,7 @@ def test_the_command_refuses_what_does_not_go_together(more: list[str]) -> None:
 
 def test_the_committed_count_comes_out_again() -> None:
     committed = {(kind, one["seed"]): one for kind in KINDS for one in COUNTED[kind]["worlds"]}
-    for world_of in ((story.KIND, story.SEED), ("no_reuse", 100), ("normal", 113), ("no_reuse", 109)):
+    for world_of in ((story.KIND, story.SEED), ("no_reuse", 100), ("normal", 113), ("no_reuse", 107)):
         assert run.count(world_of) == committed[world_of]
     for kind in KINDS:
         assert run.total(COUNTED[kind]["worlds"]) == COUNTED[kind]["total"]
@@ -497,54 +628,49 @@ def test_the_command_counts_and_writes(
     assert not (tmp_path / "exchange.json").exists()
     said = capsys.readouterr().out
     assert said.count("changed what 1 of them come to, in 1 worlds (1 of genuine customers)") == 2
+    assert said.count("The list advises to change 1, in 1 worlds (1 of genuine customers)") == 2
     for kind in KINDS:
         assert written[kind]["worlds"] == [w for w in COUNTED[kind]["worlds"] if w["seed"] == 110]
 
 
-def test_the_advice_does_not_look_at_what_the_analyst_confirmed(
-    world: World, wrong: Wrong, held: Helds, own: dict[str, dict[str, Own]]
-) -> None:
-    """As docs/exchange.md says of C0086: a day after the block the bank's analyst confirmed the attack."""
-    attacked = row(of(B, held, own), "C0086")
-    [attack] = [
-        one for one in feed_from_campaigns(world.truth.campaigns) if attacked.shown.event_id in one.event_ids
-    ]
-    assert attacked.shown.then == Outcome("block", 88)
-    assert attack.confirmed_at - epoch(attacked.shown.ts) == 24 * 3600
-    assert attack.confirmed_at < wrong.withdrawn_at
-    assert attacked.advice == LOWER
-    page = " ".join((DOCS / "exchange.md").read_text("utf-8").split())
-    assert f'confirmed the attack on C0086 a day after the block, and it still says "{LOWER}"' in page
-
-
-def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Own]]) -> None:
+def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Own]], said: Says) -> None:
     page = (DOCS / "exchange.md").read_text("utf-8")
     section = page.partition("## The review list\n")[2].partition("\n## ")[0]
     text = " ".join(section.split())
-    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 305
+    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 350
     totals = [COUNTED[kind]["total"] for kind in KINDS]
     changed = [{w["seed"] for w in COUNTED[kind]["worlds"] if run.changed(w)} for kind in KINDS]
     assert changed[0] == changed[1]  # the page gives one number for both kinds
-    for name in ("cases", "cases_changed", "genuine_cases_changed", "with_an_action_changed", "decisions"):
+    for name in (
+        "cases",
+        "cases_changed",
+        "genuine_cases_changed",
+        "with_an_action_changed",
+        "changes_advised",
+    ):
         assert totals[0][name] == totals[1][name]
     one = totals[0]
     every = sum(t["decisions"] for t in totals)
     other = sum(t["decisions_other_than_without_the_mistake"] for t in totals)
-    lists = [of(name, held, own) for name in (A, B)]
-    words = {2: "Two", 3: "Three", 5: "five"}
-    advice = [row.advice for found in lists for row in found.rows]
-    beside = [row for found in lists for row in found.rows if row.derived]
-    more = words[sum(len(found.indirect) for found in lists)]
-    for said in (
-        f"In world {story.SEED} the mistake touched {words[len(advice)]} customers",
-        f"{words[advice.count(LOWER)]} would be holds without it, one of them really attacked",
-        f"{words[advice.count(KEEP)]} stay as they are",
-        f"in the cases of {more} more customers, only for a look",
-        f"counted in {words[len(beside)].lower()} of these",
+    lists = [of(name, held, own, *said[name]) for name in (A, B)]
+    words = {1: "One", 2: "two", 3: "Three", 5: "five"}
+    rows = [row for found in lists for row in found.rows]
+    actions = [row.by_actions or row.advice for row in rows]
+    indirect = [row.advice for found in lists for row in found.indirect]
+    for words_of in (
+        f"In world {story.SEED} the mistake touched {words[len(rows)]} customers",
+        f"{words[actions.count(KEEP)]} were blocked without it, too",
+        f"{words[actions.count(LOWER)].capitalize()} would be holds without it",
+        "Bank B's analyst confirmed that attack a day after the block",
+        f'So one is left, the genuine customer C0020: "{LOWER}"',
+        f"counted for {words[len(indirect)]} more customers: {words[indirect.count(CONFIRMED)].lower()}"
+        f" confirmed attacks, and {words[indirect.count(LOOK)]} for a look",
         f"In {one['with_an_action_changed']} of the 20 development worlds",
         f"{one['cases_changed']} of the {one['cases']} cases that it touched",
         f"{one['genuine_cases_changed']} of them of genuine customers",
+        f"The list advises to change {one['changes_advised']} of the {one['cases_changed']}",
+        "The fifth (C0150, world 107) was really attacked, but no analyst had confirmed it",
         f"in {every - other} of {every} decisions",
     ):
-        assert said in text, said
+        assert words_of in text, words_of
     assert not any(t["with_a_mistake"] < t["with_a_case_touched"] for t in totals)

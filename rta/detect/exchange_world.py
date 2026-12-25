@@ -165,10 +165,16 @@ class Local:
 
     def result(self) -> RunResult:
         exchange = self.memory.exchange
+        taken_back = {item.feed_id: item.at for item in self.plan.withdrawals}
         stats = {
             "exchange": self.pipeline.summary(),
             "feed": [
-                {**done, "event_ids": list(item.event_ids)}
+                {
+                    **done,
+                    "event_ids": list(item.event_ids),
+                    "confirmed_at": item.confirmed_at,
+                    "withdrawn_at": taken_back.get(item.feed_id),
+                }
                 for done in self.pipeline.feed_log
                 for item in self.plan.feed
                 if item.feed_id == done["feed_id"]

@@ -277,7 +277,8 @@ def test_the_list_is_the_same_with_the_decision_in_meko(done: Run, told: tuple[R
         held = asyncio.run(R.read_meko(reader, done.public))
         assert held is not None
         own = R.case_list(side.pipeline.decisions)
-        assert R.review(bank, held, own, {RUNS[bank]}) == told[1].banks[bank]
+        confirmed = R.confirmations(side.result())
+        assert R.review(bank, held, own, {RUNS[bank]}, confirmed) == told[1].banks[bank]
 
 
 @pytest.mark.parametrize("verbatim", [False, True], ids=["as in the arms", "a memory from every input"])

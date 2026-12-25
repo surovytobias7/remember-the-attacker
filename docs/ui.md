@@ -212,14 +212,14 @@ four clicks and about a minute:
 3. **It is withdrawn, and the screen lists whom it touched.** The table is the
    [review list](exchange.md#the-review-list) of both banks: five customers in whose cases the wrong pattern counted, with
    what the detector did, what it would have done without the mistake, and what a fixed rule advises. Meko's turns
-   name no customer; each bank finds them in its own case list. For two
-   customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The last column,
-   who is genuine, is the evaluator's view. Below, in folds: five
-   more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector
+   name no customer; each bank finds them in its own case list. Only one case is left to change, Bank B's C0020:
+   "lower to a hold". For two it is "keep: your analyst has confirmed this attack", for two "keep: other reasons are
+   enough". The last column, who is genuine, is the evaluator's view. Below, in folds: five more customers in whose
+   cases a pattern derived from the mistake counted, two of them for a look; and what each detector
    did with the withdrawn pattern. Both reject it from then on, also a copy that somebody plants again: they met it in
    32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
    score 0; if the mistake stood, it would be a step-up with score 56. The rule releases nobody, so the block of
-   Bank B's C0020 still stands. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
+   C0020 still stands. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
 4. **A person has decided.** Bank B [signs the decision](exchange.md#a-person-decides) and keeps it in its own part of
    Meko. Four boxes tell the case's whole life with its ids: who taught the detectors the wrong lesson, whom that
    blocked, who withdrew it, and who decided what. The list moves into a fold. The bank's key signs, not the person's;

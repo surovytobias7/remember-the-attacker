@@ -24,8 +24,8 @@ from rta.detect import exchange_decision as D
 from rta.detect import second as S
 from rta.detect.exchange import Known, _iso
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
-from rta.detect.exchange_review import KEEP as KEPT
-from rta.detect.exchange_review import LOOK, NOTHING, Row, case_list, read_meko, review
+from rta.detect.exchange_review import LOWER, PROOF, Row, case_list, confirmations, read_meko, review
+from rta.detect.exchange_review import RELEASE as RELEASED
 from rta.detect.exchange_review_run import Reviewed, of
 from rta.detect.exchange_review_run import lines as review_lines
 from rta.detect.exchange_story import BANKS, KIND, SEED, when
@@ -71,7 +71,7 @@ def chosen(found: Reviewed) -> tuple[str, Row]:
     """The bank and the case for the story, by the rule above."""
     for name, one in found.banks.items():
         for row in one.rows:
-            if row.customer in found.genuine and row.advice not in (KEPT, LOOK, NOTHING):
+            if row.customer in found.genuine and row.advice in (RELEASED, PROOF, LOWER):
                 return name, row
     raise RuntimeError("no list has a genuine customer for whom something changes")
 
@@ -95,7 +95,8 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     if held is None:
         raise RuntimeError("Meko lists no withdrawals or no turns now, so nothing can be read back")
     own, runs = case_list(side.pipeline.decisions), {RUNS[name]}
-    [again] = [r for r in review(name, held, own, runs).rows if r.case_id == row.case_id]
+    rows = review(name, held, own, runs, confirmations(side.result())).rows
+    [again] = [r for r in rows if r.case_id == row.case_id]
     found = D.read(held.turns, exchange, held.withdrawn, own, runs)
     [decided] = [one for one in found.counted if one.case_id == row.case_id]
     chain = _chain(name, again, decided, held.withdrawn[pattern], exchange.known.get(pattern))
@@ -133,8 +134,8 @@ async def story(seed: int) -> tuple[Run, Reviewed]:
     world = S.read(KIND, seed)
     wrong = wrong_confirmation(world, (await replay(world, EXCHANGE)).sides)
     done = await replay(world, WITHDRAWN, wrong, whole=True)
-    decisions = {name: side.pipeline.decisions for name, side in done.sides.items()}
-    return done, await of(world, done.store, done.public, decisions)
+    results = {name: side.result() for name, side in done.sides.items()}
+    return done, await of(world, done.store, done.public, results)
 
 
 def run(seed: int, choice: str) -> tuple[Reviewed, Finished]:

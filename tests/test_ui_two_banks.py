@@ -15,7 +15,7 @@ from rta.detect import exchange_decision as D
 from rta.detect import exchange_story as story
 from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_process import together
-from rta.detect.exchange_review import KEEP, LOWER
+from rta.detect.exchange_review import CONFIRMED, KEEP, LOWER
 from rta.detect.exchange_story import called
 from rta.detect.exchange_world import A, B, in_order
 from rta.detect.second import read
@@ -91,21 +91,28 @@ def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> No
     (world,) = [w for w in kept["kinds"]["no_reuse"]["worlds"] if w["seed"] == story.SEED]
     rows = T.review_rows(told)
     assert len(rows) == len(world["cases"]) == 5
-    assert [r["Customer"] for r in rows] == ["C0086", "C0020", "C0069", "C0077", "C0055"]
-    assert [r["What to do"].split("**")[1] for r in rows] == [LOWER, LOWER, KEEP, KEEP, KEEP]
+    assert [r["Customer"] for r in rows] == ["C0020", "C0069", "C0055", "C0086", "C0077"]
+    advice = [LOWER, KEEP, KEEP, CONFIRMED, CONFIRMED]
+    assert all(r["What to do"].replace("**", "").startswith(a) for r, a in zip(rows, advice, strict=True))
+    assert [r["What to do"].startswith("**") for r in rows] == [True, False, False, False, False]
     assert [r["Evaluator's view"] for r in rows].count("genuine") == 2
     # C0055's row says which of its decisions is the reason to keep it.
-    assert rows[-1]["Without the mistake"].startswith("held")
-    assert rows[-1]["What to do"].replace("\u00a0", " ").endswith("(without it: blocked, 76 on 10 Nov 12:27)")
+    assert rows[2]["Without the mistake"].startswith("held")
+    assert rows[2]["What to do"].replace("\u00a0", " ").endswith("(without it: blocked, 76 on 10 Nov 12:27)")
+    assert rows[3]["What to do"].endswith("(on 8 Nov 19:20)")
     derived = [r["Customer"] for r in rows if "a derived pattern counted, too" in r["What to do"]]
     assert derived == ["C0069", "C0077"]
-    note = T.review_note(told)
+    note = T.review_note()
     assert "it releases nobody" in note
-    assert "finds the customers in its own case list" in note  # the shared memory names none
+    assert "What a bank's own analyst has confirmed as an attack stays." in note
     assert "no proof" in note
     named = re.findall(r"\bC\d{4}\b", " ".join(T.indirect(told)))
     assert len(named) == 5
-    assert "Five more customers are only for a look" in note
+    assert T.INDIRECT.startswith("Five more customers: ")  # some for a look, and some confirmed
+    assert T.indirect(told)[:2] == [
+        "**Bank A:** for a look: C0139. Its analyst has already confirmed: C0025",
+        "**Bank B:** for a look: C0126. Its analyst has already confirmed: C0008, C0070",
+    ]
     assert not {r["Customer"] for r in rows} & set(named)
 
 
@@ -251,7 +258,8 @@ def test_the_way_through_the_tab(
     assert fold.get("plotly_chart")
     assert _notes(at).count("withdrawn") == 1
 
-    assert "the block of customer C0020 still stands: a withdrawal undoes no earlier decision" in text
+    assert "Of the five customers whom the mistake touched, one is left to Bank B's analyst" in text
+    assert "C0020 would have been held, not blocked. Decide." in text
     asked = list(T.choices(T.tell()).values())
     assert [b.label for b in _tab(at).button] == asked  # the story goes on once a person has decided
 
