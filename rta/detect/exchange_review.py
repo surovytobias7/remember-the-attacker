@@ -13,7 +13,8 @@ never by the name in a text. The withdrawals are the ones whose signature code c
 only for a decision in the bank's own case list, in the same case and under the bank's own run. Its parts must
 give its own score and action. If they do not, or if Meko holds two different turns or none for a decision,
 the answer is that it cannot be said, and the case is one to look at. A forged turn that passes all of this
-can still make the advice wrong. That is why a person decides.
+can still make the advice wrong, and a damaged one beside the detector's own turn leaves the decision without
+an answer. That is why a person decides.
 
 **What does not come from Meko.** A turn names no customer. The bank finds them in its own case list
 (:class:`Own`), so the list of one bank never holds a customer of the other. A turn that fits no decision
@@ -35,7 +36,7 @@ from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
 from rta.detect.behaviour import Corroboration
-from rta.detect.decision_record import NotADecision, _mapping, read_turn
+from rta.detect.decision_record import _mapping, read_turn
 from rta.detect.exchange import Exchange, Ref, _ref, new_key
 from rta.detect.exchange_detector import texts_of
 from rta.detect.exchange_record import read_part
@@ -95,6 +96,7 @@ class Look:
     then: Outcome | None = None  # None if no readable turn says it
     without: Outcome | None = None  # without every withdrawn pattern; None if it cannot be said
     unsaid: str = ""  # why not
+    derived: bool = False  # a pattern counted that was derived from the withdrawn one
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,7 @@ class Row:
     shown: Look  # the decision that the advice is about
     looks: tuple[Look, ...]  # every decision in which the pattern counted, or for which it cannot be said
     other: Look | None = None  # a decision of the case without the pattern that weighs more than ``shown``
+    derived: bool = False  # in one of the case's decisions a pattern counted that was derived from it
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,7 @@ class Review:
     turns: int  # the bank's own turns that were read
     left_out: int  # turns that name the bank's run or event, but not both
     lineage_cut: int  # turns that left out parents for their length
+    unread: int  # conversations that Meko listed and did not give: whose decisions they hold is not known
 
 
 @dataclass(frozen=True)
@@ -127,11 +131,12 @@ class Held:
 
     withdrawn: Mapping[Ref, Mapping[str, Any]]  # by whom, when and why
     turns: Sequence[Mapping[str, Any]]
+    unread: int = 0  # listed conversations that could not be read
 
 
 async def read_meko(gateway: MemoryGateway, trust: Mapping[str, str]) -> Held | None:
     """The withdrawals that ``trust``'s keys signed, and every decision turn, or None if Meko does not list
-    them. A conversation that cannot be read is left out: its decisions then have no turn."""
+    them. A conversation that cannot be read is counted: its decisions then have no turn."""
     key, public = new_key()
     reader = Exchange(str(gateway.datapacks.patterns), str(gateway.run_id), gateway.agent_id, key,
                       {**trust, READER: public})  # fmt: skip
@@ -146,12 +151,15 @@ async def read_meko(gateway: MemoryGateway, trust: Mapping[str, str]) -> Held | 
     if conversations is None:
         return None
     turns: list[Mapping[str, Any]] = []
+    unread = 0
     for conversation in conversations:
         try:
-            turns += await read_turns(gateway, conversation) or ()
+            found = await read_turns(gateway, conversation)
         except MekoError:
-            continue
-    return Held(reader.withdrawn, turns)
+            found = None
+        unread += found is None
+        turns += found or ()
+    return Held(reader.withdrawn, turns, unread)
 
 
 # ----- one turn -----------------------------------------------------------------------------------
@@ -162,6 +170,7 @@ class _Turn:
     """What one stored turn says, or that it cannot be read (``decision`` is None)."""
 
     event_id: str
+    run: str | None = None  # the run that it names, also if the rest cannot be read
     decision: Mapping[str, Any] | None = None
     counted: Mapping[str, Ref] | None = None  # the turn's own name of a pattern -> the pattern
     parents: Mapping[Ref, frozenset[Ref]] = field(default_factory=dict)
@@ -174,34 +183,42 @@ def _ref_of(row: Mapping[str, str]) -> Ref:
 
 
 def _read(message: Mapping[str, Any]) -> _Turn | None:
-    """A stored turn, or None if it names no event. Its fields may hold anything."""
+    """A stored turn, or None if it names no event. Its fields may hold anything, and a stranger's turn must
+    not take another one with it, so no error leaves this function."""
     try:
         event_id = _mapping(message.get("input"), "input")["event_id"]
-    except (NotADecision, KeyError):
+    except Exception:
         return None
     if not isinstance(event_id, str):
         return None
     try:
+        run = _mapping(message.get("metadata"), "metadata").get("run_id")
+    except Exception:
+        run = None
+    if not isinstance(run, str):
+        return _Turn(event_id)
+    try:
         decision, said = read_turn(message), read_part(message)
-        if decision["event_id"] != event_id:
-            return _Turn(event_id)
+        words = (decision["case_id"], decision["action"])
+        if decision["event_id"] != event_id or not all(isinstance(word, str) for word in words):
+            return _Turn(event_id, run)
         if said is None:
-            return _Turn(event_id, decision, None if decision["patterns"] else {})
+            return _Turn(event_id, run, decision, None if decision["patterns"] else {})
         named = {p["pattern_id"]: _ref_of(p) for p in said["patterns"]}
         counted = sorted(p["pattern_id"] for p in said["patterns"] if p["counted"])
         scored = sorted(p["pattern_id"] for p in decision["patterns"])
         if len(named) != len(said["patterns"]) or counted != scored:
-            return _Turn(event_id, decision)
+            return _Turn(event_id, run, decision)
         parents: dict[Ref, set[Ref]] = {}
         for row in said["parents"]:
             parents.setdefault(named[row["of"]], set()).add(_ref_of(row))
         return _Turn(
-            event_id, decision, {name: named[name] for name in counted},
+            event_id, run, decision, {name: named[name] for name in counted},
             {child: frozenset(above) for child, above in parents.items()},
             any("parents" in words for words in said["cut"]),
         )  # fmt: skip
-    except Exception:  # a stranger's turn takes no other one with it
-        return _Turn(event_id)
+    except Exception:
+        return _Turn(event_id, run)
 
 
 def _outcome(decision: Mapping[str, Any], gone: Collection[str]) -> Outcome:
@@ -216,8 +233,9 @@ def _outcome(decision: Mapping[str, Any], gone: Collection[str]) -> Outcome:
     return Outcome(action_for(score, decision["cutoff"], guard_ok=guard_ok, in_case=True), score)
 
 
-def _look(own: Own, turn: _Turn, withdrawn: Collection[Ref]) -> tuple[Look, bool]:
-    """What can be said of one decision, and whether a withdrawn pattern counted in it (or may have)."""
+def _look(own: Own, turn: _Turn, withdrawn: Collection[Ref], derived: Collection[Ref]) -> tuple[Look, bool]:
+    """What can be said of one decision, and whether a withdrawn pattern counted in it, or may have: a turn
+    that does not add up may have left it out."""
     decision = turn.decision
     if decision is None or decision["case_id"] != own.case_id or decision["action"] not in SEVERITY:
         return Look(turn.event_id, own.ts, unsaid=NOT_READ), True
@@ -225,6 +243,7 @@ def _look(own: Own, turn: _Turn, withdrawn: Collection[Ref]) -> tuple[Look, bool
     if turn.counted is None:
         return Look(turn.event_id, own.ts, then, unsaid=NO_SIGNERS), True
     gone = {name for name, ref in turn.counted.items() if ref in withdrawn}
+    later = any(ref in derived for ref in turn.counted.values())
     without, unsaid = None, ""
     try:
         if decision["step_up_at"] != STEP_UP_AT or _outcome(decision, ()) != then:
@@ -233,9 +252,9 @@ def _look(own: Own, turn: _Turn, withdrawn: Collection[Ref]) -> tuple[Look, bool
             unsaid = A_MODEL
         else:
             without = _outcome(decision, gone)
-    except (ValueError, TypeError, OverflowError):  # a risk that is none
+    except Exception:  # a risk or a channel that is none
         unsaid = OTHER_SCORE
-    return Look(turn.event_id, own.ts, then, without, unsaid), bool(gone)
+    return Look(turn.event_id, own.ts, then, without, unsaid, later), bool(gone or unsaid)
 
 
 # ----- the list -----------------------------------------------------------------------------------
@@ -251,8 +270,10 @@ def advise(then: str, without: str) -> str:
 
 
 def _then(look: Look) -> int:
-    """How severe the action was. One that nobody can read may have been a block."""
-    return max(SEVERITY.values()) if look.then is None else SEVERITY[look.then.action]
+    """How severe the action was. It may have been a block if no turn says it, or one that does not add up."""
+    if look.then is None or look.unsaid in (NO_SIGNERS, OTHER_SCORE):
+        return max(SEVERITY.values())
+    return SEVERITY[look.then.action]
 
 
 def _without(look: Look) -> int:
@@ -276,7 +297,8 @@ def _row(customer: str, case_id: str, touched: Sequence[Look], others: Sequence[
         advice = LOOK
     else:
         advice = advise(shown.then.action, rest.without.action)
-    return Row(customer, case_id, advice, shown, tuple(touched), other)
+    later = any(look.derived for look in (*touched, *others))
+    return Row(customer, case_id, advice, shown, tuple(touched), other, later)
 
 
 def _derived(turns: Iterable[_Turn], withdrawn: Collection[Ref]) -> set[Ref]:
@@ -302,11 +324,11 @@ def review(bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str])
     mine: dict[str, list[_Turn]] = {event_id: [] for event_id in own}
     left_out = 0
     for turn in read:
-        ours = turn.decision is None or turn.decision["run_id"] in runs  # an unreadable one may be ours
+        ours = turn.run is None or turn.run in runs  # one that names no run may be ours
         if turn.event_id in own and ours:
             if turn not in mine[turn.event_id]:
                 mine[turn.event_id].append(turn)
-        elif turn.event_id in own or (turn.decision is not None and ours):
+        elif turn.event_id in own or turn.run in runs:
             left_out += 1
     cases: dict[tuple[str, str], tuple[list[Look], list[Look], list[Look]]] = {}
     for event_id, turns in mine.items():
@@ -315,13 +337,13 @@ def review(bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str])
         if len(turns) != 1:
             touched.append(Look(event_id, one.ts, unsaid=TWO_TURNS if turns else NO_TURN))
             continue
-        look, counted = _look(one, turns[0], withdrawn)
+        look, counted = _look(one, turns[0], withdrawn, derived)
         (touched if counted else others).append(look)
-        if not counted and derived & set((turns[0].counted or {}).values()):
-            indirect.append(Look(event_id, one.ts, look.then))
+        if not counted and look.derived:
+            indirect.append(Look(event_id, one.ts, look.then, derived=True))
     rows = [_row(*case, touched, others) for case, (touched, others, _) in cases.items() if touched]
     only = [
-        Row(*case, LOOK, max(looks, key=lambda x: (_then(x), _score(x.then))), tuple(looks))
+        Row(*case, LOOK, max(looks, key=lambda x: (_then(x), _score(x.then))), tuple(looks), derived=True)
         for case, (touched, _, looks) in cases.items() if looks and not touched
     ]  # fmt: skip
     return Review(
@@ -329,4 +351,5 @@ def review(bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str])
         tuple(sorted(rows, key=lambda row: (ADVICE.index(row.advice), row.shown.ts))),
         tuple(sorted(only, key=lambda row: row.shown.ts)),
         turns=sum(map(len, mine.values())), left_out=left_out, lineage_cut=sum(turn.cut for turn in read),
+        unread=held.unread,
     )  # fmt: skip
