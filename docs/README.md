@@ -23,5 +23,6 @@ The other pages are the record behind these: they are there to be looked up, not
 | how the study was planned | [the plan, with its changes](evaluation-protocol.md), [the simulated bank](world.md), [the freeze](freeze-record.md) |
 | where it breaks | [harder months](stress-worlds.md), [nothing reused](no-reuse.md), [a genuine customer with an attacker's identifier](shared-identifier-stress.md) |
 
-Pages named `live-*` or `*-runbook` that are not in the table are our own checklists for runs on live Meko. Pages named
-`v2-*` are an unfinished next version, and nothing in the README rests on it.
+[The first live session](live-day.md), [January](live-january.md) and the pages named `*-runbook` are our own checklists
+for runs on live Meko; [live runs](live-runs.md), [live tuning](live-tuning.md) and [the live cutoff](live-tau.md)
+describe the code for them; [the live search order](live-ranking.md) is an offline count. Pages named `v2-*` are an unfinished next version, and nothing in the README rests on it.

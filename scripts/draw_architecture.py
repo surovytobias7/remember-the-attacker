@@ -23,12 +23,12 @@ TITLE, SMALL = 15, 12.5  # font sizes
 CHAR = 0.52  # a generous average width of a character, in font sizes, for the check that a text fits
 
 DESCRIPTION = (
-    "Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank bank events "
-    "go to four channel agents, one each for login, device, transaction and support, which write signals to "
-    "Meko. A decider searches Meko, code checks every hit, and each decision is logged there as a turn. An "
-    "analyst confirms an attack, which becomes a pattern signed with the bank's own key, or takes a mistake "
-    "back with a signed withdrawal. Exact identifiers stay in the bank. Below Meko an investigator agent, "
-    "which can only read, answers the question why."
+    "Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank, "
+    "events go to four channel agents, one each for login, device, transaction and support, which "
+    "write signals to Meko and are told of the patterns that code verified. A decider searches Meko, "
+    "code checks every hit, and each decision is logged there as a turn. An analyst confirms an "
+    "attack, which becomes a pattern signed with the bank's own key, or takes a mistake back with a "
+    "signed withdrawal. Exact identifiers stay in the bank."
 )
 
 STYLE = """
@@ -93,10 +93,10 @@ def _bank(name: str, x: float, meko: float) -> list[str]:
     middle = x + w / 2
     out += [_arrow((middle, 134), (middle, 152)), _arrow((middle, 238), (middle, 256))]
     inside, gap = (near - 14, meko - 6) if meko > x else (near + 14, meko + 6)
-    out += [_arrow((inside, 94), (gap, 94)), _arrow((inside, 302), (gap, 302))]
-    # The decider reads and writes: the arrow has a head at both ends.
+    out += [_arrow((inside, 302), (gap, 302))]
+    # The decider searches and logs; the agents write signals and get the patterns that code verified.
     start = inside + 6 if meko > x else inside - 6
-    out += [_arrow((start, 198), (gap, 198), both=True)]
+    out += [_arrow((start, y), (gap, y), both=True) for y in (94, 198)]
     return out
 
 
@@ -104,7 +104,7 @@ def draw() -> str:
     left, right = 285, 485  # Meko's edges, between the two banks
     out = [_rect("page", 0.5, 0.5, WIDTH - 1, HEIGHT - 1, 12)]
     out += _bank("Bank A", 16, left) + _bank("Bank B", 534, right)
-    out += [_rect("meko", left, 16, right - left, 326)]
+    out += [_rect("meko", left, 16, right - left, 418)]
     out += [_text((left + right) / 2, 40, "Meko: shared memory", "title", right - left - 8)]
     for i, (title, *lines) in enumerate(
         (
@@ -114,9 +114,7 @@ def draw() -> str:
             ("Signed withdrawals", "“that was a mistake”"),
         )
     ):
-        out += _box(left + 9, 54 + 71 * i, right - left - 18, 63, title, *lines, kind="cell")
-    out += _box(left, 372, right - left, 62, "Investigator", "answers “why?”, only reads")
-    out += [_arrow(((left + right) / 2, 342), ((left + right) / 2, 366))]
+        out += _box(left + 9, 54 + 94 * i, right - left - 18, 84, title, *lines, kind="cell")
     body = "\n".join(out)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '

@@ -59,11 +59,11 @@ Open the tab **Why Meko? A second detector**; press **Start detector B**. Then o
 
 ## How it works
 
-![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko; an investigator reads them](docs/images/architecture.svg)
+![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko](docs/images/architecture.svg)
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The picture shows the opt-in mode with two banks;
-our study ran one detector, and the investigator has so far read the memory of the two detectors above.
+our study ran one detector.
 
 **For judges:** [three decisions on live Meko](docs/three-decisions.md), then
 [five on FakeMeko](docs/walkthroughs-reported.md) (four from the study), each set with a miss;
@@ -103,8 +103,9 @@ _Development world 105, fixed rules, FakeMeko; chosen to show recall, not a resu
 
 ## Does sharing help?
 
-Yes, but a plain list helps as much. Returning attacks caught, of 120, and in brackets genuine customers flagged, of
-2,680, on twenty months we developed on (FakeMeko, not a study result):
+Yes, mostly where a detector starts empty or attackers reuse nothing, but a plain list helps as much. Returning attacks
+caught, of 120, and in brackets genuine customers flagged, of 2,680, on twenty months we developed on (FakeMeko, not a
+study result):
 
 | | No sharing | Signed patterns on Meko | A plain shared list |
 |---|---|---|---|
@@ -112,12 +113,15 @@ Yes, but a plain list helps as much. Returning attacks caught, of 120, and in br
 | [Two banks that teach each other](docs/exchange.md), fixed rules | 96 (51) | **99** (54) | 100 (55) |
 | The same banks, attackers reuse no device or payee | 46 (51) | **58** (53) | 59 (54) |
 
-What the two banks have beyond a list: each can check who confirmed an attack, and take its own mistake back.
+So it need not be Meko. The signatures, which show who confirmed an attack and let a bank take its mistake back, are our
+own code, and the list held them too. With Meko but without the signed patterns the empty detector caught 34; one that
+ran all the time caught 110.
 
-Nearly all the gain is against help-desk resets (the help desk is tricked), unlike the example above. If the detector
-that starts empty flags about 4 to 5 times as many genuine customers, the patterns add one attack or none. With fixed
-rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120, against 71 with
-A's patterns from Meko.
+For the empty detector, and for banks whose attackers reuse nothing, nearly all the gain is against help-desk resets (the
+help desk is tricked), unlike the example above. If the empty detector flags about 4 to 5 times as many genuine
+customers, the patterns add one attack or none to it. For the same detector with fixed rules,
+[a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120, against 71 with A's
+patterns from Meko.
 
 ## On live Meko
 
