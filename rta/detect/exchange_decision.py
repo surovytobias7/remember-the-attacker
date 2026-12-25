@@ -15,7 +15,8 @@ Carrying a decision out is the work of the bank's own case system, which is not 
 **Reading back** (:func:`read`) takes no turn's word for anything. A statement counts for a bank only if the
 bank's key signed exactly this content for this datapack, the pattern was withdrawn, and the case and its
 decisions are in the bank's own case list. Of two on one case the later one counts. Every other turn that says
-it is such a decision is named with the reason and does not count.
+it is such a decision is named with the reason and does not count, except another bank's own on its own cases,
+which is that bank's to read and is passed over.
 """
 
 from __future__ import annotations

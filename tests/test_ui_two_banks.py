@@ -251,13 +251,13 @@ def test_the_way_through_the_tab(
     assert fold.get("plotly_chart")
     assert _notes(at).count("withdrawn") == 1
 
-    assert "customer C0020 is still blocked: a withdrawal releases nobody" in text
+    assert "the block of customer C0020 still stands: a withdrawal undoes no earlier decision" in text
     asked = list(T.choices(T.tell()).values())
     assert [b.label for b in _tab(at).button] == asked  # the story goes on once a person has decided
 
     _press(at, asked[0])
     text = _words(_tab(at))
-    assert "Bank B's analyst has released C0020." in text
+    assert "Bank B's analyst has decided to release C0020." in text
     assert T.LIFE in text
     for n, link in enumerate(T.decided(T.RELEASE).chain, 1):
         assert f"**{n}. {link.who}** {link.did}" in text
@@ -284,7 +284,7 @@ def test_the_way_through_the_tab(
     for label in (T.START, T.WITHDRAW):  # the next time round the viewer decides anew
         _press(at, label)
     _press(at, asked[1])
-    assert "Bank B's analyst has lowered the block of C0020 to a hold." in _words(_tab(at))
+    assert "Bank B's analyst has decided to lower the block of C0020 to a hold." in _words(_tab(at))
 
 
 def test_every_choice_is_signed_and_reads_back(told: T.Told) -> None:

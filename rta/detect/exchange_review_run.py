@@ -116,8 +116,8 @@ def note(row: Row) -> str:
 
 RULE = (
     "The advice is a fixed rule of the two actions. It releases nobody: a person does.",
-    "The score without the pattern is computed again from the decision's turn in Meko. A turn is not signed,"
-    " so it is no proof.",
+    "The score without the pattern is computed again from the decision's turn in Meko. A detector's turn is"
+    " not signed, so it is no proof.",
 )
 
 

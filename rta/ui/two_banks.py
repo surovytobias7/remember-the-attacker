@@ -205,8 +205,8 @@ def taken_back(told: Told) -> str:
     bank, row = chosen(told.reviewed)
     return (
         f"**{BANKS[told.story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject"
-        f" it, also a planted copy. But customer {row.customer} is still {said(row.shown)[0].split(',')[0]}:"
-        f" a withdrawal releases nobody. You are {BANKS[bank]}'s analyst. Decide."
+        f" it, also a planted copy. But the block of customer {row.customer} still stands: a withdrawal"
+        f" undoes no earlier decision. You are {BANKS[bank]}'s analyst. Decide."
     )
 
 
@@ -222,14 +222,14 @@ def choices(told: Told) -> dict[str, str]:
 
 def finished(told: Told, one: Finished) -> str:
     what = {
-        D.RELEASE: f"released {one.customer}",
-        D.HOLD: f"lowered the block of {one.customer} to a hold",
-        D.KEEP: f"kept the block of {one.customer}",
+        D.RELEASE: f"release {one.customer}",
+        D.HOLD: f"lower the block of {one.customer} to a hold",
+        D.KEEP: f"keep the block of {one.customer}",
     }  # fmt: skip
     return (
-        f"**{BANKS[one.bank]}'s analyst has {what[one.decided.decision]}.** The bank signed the decision"
-        f" and keeps it in Meko. Next: {BANKS[told.story.teacher]}'s detector has blocked a real attack"
-        " (evaluator's view). Confirm it."
+        f"**{BANKS[one.bank]}'s analyst has decided to {what[one.decided.decision]}.** The bank signed"
+        f" the decision and keeps it in Meko. Next: {BANKS[told.story.teacher]}'s detector has blocked a real"
+        " attack (evaluator's view). Confirm it."
     )
 
 
@@ -309,7 +309,7 @@ def review_note(told: Told) -> str:
     return (
         "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank reads its own"
         " decisions in the shared memory, and finds the customers in its own case list. The score without the"
-        " mistake is computed again from the decisions. Nobody signs a decision, so it is no proof."
+        " mistake is computed again from the decisions. No detector signs a decision, so it is no proof."
         f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
     )
 

@@ -3,7 +3,7 @@
 - **What.** `rta exchange --review --decide {advice,release,keep}` and one more step in the demo's tab "Two banks": a
   person decides one case of the [review list](../exchange.md#the-review-list), and the bank keeps the decision in Meko
   as a turn signed with its own key ([page](../exchange.md#a-person-decides)).
-- **Why.** The list advises and releases nobody, so the story of a mistake ended with a customer who was still blocked.
+- **Why.** The list advises and releases nobody, so the story of a mistake ended with a block that still stood.
 - **What it stores.** One turn in a conversation of its own, in a copy of the replay's FakeMeko: the case, the run, the
   decisions concerned, the withdrawn pattern by its hash, the advice, the decision, a fixed reason word and the time. No
   customer and no identifier.

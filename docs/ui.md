@@ -217,8 +217,8 @@ minute:
    more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector
    did with the withdrawn pattern. Both reject it from then on, also a copy that somebody plants again: they met it in
    32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
-   score 0; if the mistake stood, it would be a step-up with score 56. The rule releases nobody, so C0020 of Bank B is
-   still blocked. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
+   score 0; if the mistake stood, it would be a step-up with score 56. The rule releases nobody, so the block of
+   Bank B's C0020 still stands. You decide: **Release C0020**, **As advised: lower to a hold**, or **Keep the block**.
 4. **A person has decided.** Bank B [signs the decision](exchange.md#a-person-decides) and keeps it in Meko. Four boxes
    tell the case's whole life with its ids: who taught the detectors the wrong lesson, whom that blocked, who withdrew
    it, and who decided what. The list moves into a fold. The bank's key signs, not the person's; no detector decides
@@ -237,7 +237,7 @@ processes. It is one chosen example, and a fold says how it was chosen and what 
 
 ![The tab Two banks after the withdrawal: the three buttons with which Bank B's analyst decides about C0020, and the table of the five customers whom the mistake touched, with the bank, the time, what the detector did, what it would have done without the mistake, what to do, and the evaluator's view; under it what the advice is not, and three closed folds](images/ui-review-list.png)
 
-![The tab Two banks after the decision: Bank B's analyst has released C0020; four boxes with who taught the detectors a wrong lesson, whom that blocked, who withdrew it and who decided to release, each with its time and ids; under them what the decision is not, and four closed folds](images/ui-person-decides.png)
+![The tab Two banks after the decision: Bank B's analyst has decided to release C0020; four boxes with who taught the detectors a wrong lesson, whom that blocked, who withdrew it and who decided to release, each with its time and ids; under them what the decision is not, and four closed folds](images/ui-person-decides.png)
 
 ![The end of the tab Two banks: the attack blocked only at the harm without the confirmation and in time with it, the picture of the signed patterns of both banks with arrows for what was derived from what and the withdrawn one crossed out, and two folds: the chain from the trace, and how the example was chosen](images/ui-two-banks.png)
 

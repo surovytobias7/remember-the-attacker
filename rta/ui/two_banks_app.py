@@ -1,9 +1,9 @@
 """The demo's tab "Two banks": a layout over ``rta.ui.two_banks``' view models.
 
-One screen in four steps, each with its one button in the same place: nothing has run; the mistake stands; it
-is withdrawn, the screen lists whom it touched, and the viewer decides one case, in one of three ways; the
-attack is confirmed. The replays run when the viewer starts them, so the page opens as fast as without this
-tab.
+One screen in four steps: nothing has run; the mistake stands; it is withdrawn, the screen lists whom it
+touched, and the viewer decides one case; the attack is confirmed. The one button that goes on is always in
+the same place, but where the viewer decides there are three. The replays run when the viewer starts them, so
+the page opens as fast as without this tab.
 """
 
 from __future__ import annotations

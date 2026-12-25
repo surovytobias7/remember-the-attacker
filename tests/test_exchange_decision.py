@@ -111,8 +111,19 @@ def test_the_statement_holds_what_was_decided_and_names_no_customer(
     stored = json.dumps(one)
     assert not re.search(r"\bC\d{4}\b", stored)
     of_customer = [e for e in world.events if e["account_id"] == row.customer]
-    identifiers = {str(v) for e in of_customer for k, v in e.items() if k not in ("event_id", "ts", "type")}
-    assert not {v for v in identifiers if len(v) > 5 and v in stored}
+    named = {v for e in of_customer for k, v in _values(e) if k not in ("event_id", "ts", "type")}
+    identifiers = {v for v in named if re.search(r"\d", v) and len(v) > 5}
+    assert {v.partition("-")[0] for v in identifiers} >= {"fp", "s", "py"}  # devices, sessions, payees
+    assert not {v for v in identifiers if v in re.sub("[0-9a-f]{32,}", "", stored)}  # without keys and hashes
+
+
+def _values(value: Any, key: str = "") -> list[tuple[str, str]]:
+    """Every single value in an event, also inside another one, with its name."""
+    if isinstance(value, dict):
+        return [found for name, inner in value.items() for found in _values(inner, name)]
+    if isinstance(value, list):
+        return [found for inner in value for found in _values(inner, key)]
+    return [(key, str(value))]
 
 
 def kept(done: Run, row: R.Row, decision: str) -> FakeMeko:
@@ -332,7 +343,7 @@ def test_the_command_tells_the_whole_life_of_the_case(capsys: pytest.CaptureFixt
     assert [(at, what) for at, what, _ in links] == [
         ("7 Nov 07:12", "Bank B's analyst taught the detectors a wrong lesson"),
         ("8 Nov 16:39", "Bank B's detector blocked C0020 at score 86"),
-        ("10 Nov 07:12", "Bank B withdrew the lesson, because the customer was genuine"),
+        ("10 Nov 07:12", "Bank B withdrew the lesson: it was learned from a genuine customer"),
         ("10 Nov 07:12", "Bank B's analyst decided to release the customer (the list advised: lower it to a"
                          " hold)"),
     ]  # fmt: skip
@@ -388,3 +399,14 @@ def test_the_page_says_it_in_fifteen_lines() -> None:
     text = " ".join(section.split())
     for said in ("--review --decide release", "not the person's", "C0020", "evaluator's view", "FakeMeko"):
         assert said in text, said
+
+
+def test_the_detector_lets_the_customer_s_next_events_through_by_itself(done: Run, row: R.Row) -> None:
+    """The page says so: the decision is about the event that was stopped."""
+    of_customer = [d for d in done.decisions if d["account_id"] == row.customer]
+    later = [d for d in of_customer if d["ts"] > row.shown.ts]
+    assert later[0]["ts"].startswith("2026-11-12")
+    assert {d["action"] for d in later} == {"allow"}
+    assert "C0020's next events, from 12 November, are allowed anyway" in (DOCS / "exchange.md").read_text(
+        "utf-8"
+    )

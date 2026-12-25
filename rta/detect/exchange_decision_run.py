@@ -22,7 +22,6 @@ from typing import Any
 
 from rta.detect import exchange_decision as D
 from rta.detect import second as S
-from rta.detect.exchange import REASONS
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
 from rta.detect.exchange_review import KEEP as KEPT
 from rta.detect.exchange_review import LOOK, NOTHING, Row, case_list, read_meko, review
@@ -38,6 +37,11 @@ from rta.memory.factory import FAKE_DATAPACKS
 AGENT = "rta-analyst"  # under this name the person's turn is in Meko, beside the detector's agents
 WORLDS = (SEED, 113, 114)  # the story's, and two in which the rule itself advises to release somebody
 ADVICE, RELEASE, KEEP = "advice", "release", "keep"
+# Why the lesson was wrong. It is about the customer whom it was learned from, not the one whom it blocked.
+WRONG = {
+    "genuine_customer": "it was learned from a genuine customer",
+    "wrong_events": "it was learned from the wrong events",
+}
 DID = {"allow": "let {} through", "step_up": "asked {} for proof", "hold": "held {}", "block": "blocked {}"}
 CHOICES = (ADVICE, RELEASE, KEEP)  # what one press or one word on the command line can say
 
@@ -117,7 +121,7 @@ def _chain(
              (*feed, one.pattern.pattern_id, digest)),
         Link(f"{BANKS[name]}'s detector", what.format(row.customer), when(row.shown.ts),
              (row.shown.event_id, row.case_id, f"run {one.run}")),
-        Link(teacher, f"withdrew the lesson, because {REASONS[why['reason']]}", when(why["at"]),
+        Link(teacher, f"withdrew the lesson: {WRONG[why['reason']]}", when(why["at"]),
              (one.pattern.pattern_id, digest)),
         Link(f"{BANKS[name]}'s analyst", f"decided to {D.DECISIONS[one.decision]} ({beside})", when(one.at),
              (f"turn {one.turn[:12]}", "signature checked")),

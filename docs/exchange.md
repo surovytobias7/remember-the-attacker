@@ -135,7 +135,7 @@ comes to: 6 of the 16 cases that it touched, 4 of them of genuine customers (`--
 
 **What it cannot say.** The score is that of a replay without the mistake in 57 of 60 decisions. In the others the search
 would have found another pattern, or no case would have been open. The list says if a turn is missing, doubled or
-inconsistent. No turn is signed: a forged one can make the advice wrong.
+inconsistent. No detector's turn is signed: a forged one can make the advice wrong.
 
 ## A person decides
 
@@ -150,9 +150,9 @@ pattern, who decided what.
 foreign one and a copy are named and do not count. If the bank decides again, the later one counts.
 
 **What it does not do.** It changes no score and no later decision of a detector, and no bank system carries it out here.
-A person can also be wrong and release an attacker. We chose C0020 because the customer is genuine, which is the
-evaluator's view. With `--world 113` or `114` the rule itself advises to release a genuine
-customer, with one more proof.
+In the replay C0020's next events, from 12 November, are allowed anyway: the decision is about the stopped one. A person
+can also release an attacker. We chose C0020 because the customer is genuine, which is the evaluator's view. With
+`--world 113` or `114` the rule itself advises to release a genuine customer, with one more proof.
 
 ## The live run
 
