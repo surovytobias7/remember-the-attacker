@@ -3,6 +3,7 @@ check says about its answers. No model is called."""
 
 import asyncio
 import hashlib
+import io
 import json
 import os
 import re
@@ -759,6 +760,27 @@ def test_the_command_runs_records_and_replays(tmp_path, monkeypatch, capsys, mem
     assert "A recorded session." in shown
     assert "says the same as when it was recorded" in shown
     assert session.answer_text(json.loads(path.read_text("utf-8"))) in shown
+
+
+def test_an_output_that_cannot_hold_a_character_loses_no_session(monkeypatch, memory):
+    event = memory.questions[1].event_id
+    cli = Cli(
+        look("open_decision", event, note="decision \u2192 file \u4f60"), answer(("\u2192 Blocked.", event))
+    )
+    client = agent.InvestigatorClient(cli, cache_mode="off", strict=True, pin=PIN)
+    monkeypatch.setattr(agent, "open_client", lambda: client)
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", out)
+    assert main(["ask", "--question", "1", "--out", "out"]) == 0
+    (path,) = Path("out").glob("ask-1-*.json")
+    out.reconfigure(errors="strict")  # as a new process has it
+    assert main(["ask", "--session", str(path)]) == 0
+    out.flush()
+    shown = out.buffer.getvalue().decode("cp1252")
+    assert shown.count("- ? Blocked.") == 2
+    assert shown.count("why: decision ? file ?") == 2
+    note = session.load_session(path)["lookups"][0]["note"]
+    assert note == "decision \u2192 file \u4f60"  # the file keeps every character
 
 
 def test_a_dry_run_calls_no_model(monkeypatch, capsys, memory):

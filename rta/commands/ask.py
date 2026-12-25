@@ -35,6 +35,13 @@ def register(commands: argparse._SubParsersAction) -> None:
 
 
 def _ask(args: argparse.Namespace) -> int:
+    import sys
+
+    # The words of the model may hold any character: a console or a file that cannot encode one (cp1250 on
+    # Windows) must not end a session before it is written.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="replace")
     return _show(args.session) if args.session is not None else _run(args)
 
 
