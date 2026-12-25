@@ -77,9 +77,9 @@ CASE_TOOLS: Mapping[str, str] = {
     **TOOLS,
     "search_patterns": "Patterns that are stored as confirmed attacks, withdrawals of such patterns, and"
     " knowledge-base passages, by meaning. Argument: a description in words.",
-    LIST_DECISIONS: "Every decision that our own detector logged in the cases in which one pattern counted:"
-    " the event, the case, the action, and whether the pattern counted there. To see why, open the decision."
-    " Argument: the pattern's full name, such as bank-x/x-1/pattern-99, from the `cite` list of an item that"
+    LIST_DECISIONS: "The decision turns that name our own detector's run, in the cases in which one pattern"
+    " counted: the event, the case, the action, and whether the pattern counted there. To see why, open the"
+    " decision. Argument: the pattern's full name, such as bank-x/x-1/pattern-99, from the `cite` list of an item that"
     " came back.",
 }
 
@@ -207,9 +207,21 @@ class Desk:
         return lookup
 
     def _missing(self, tool: str) -> str:
+        """What an empty answer may have missed."""
+        if tool == LIST_DECISIONS:
+            return self._left_out()
         if tool != "open_decision" or not self._unread:
             return ""
         return f"; {self._unread} conversations or turns of the decider could not be read"
+
+    def _left_out(self) -> str:
+        """What a list of the decisions may miss."""
+        parts = []
+        if self._unread:
+            parts.append(f"; {self._unread} conversations or turns of the decider could not be read")
+        if self._not_whole:
+            parts.append(f"; {self._not_whole} of its turns hold no complete decision and are not listed")
+        return "".join(parts)
 
     async def _run(self, tool: str, argument: str) -> list[dict[str, Any]] | None:
         lookups: dict[str, Callable[[str], Awaitable[list[dict[str, Any]] | None]]] = {
@@ -359,17 +371,15 @@ class Desk:
         ]
         touched = {decision["case_id"] for decision, said in own if said != "no"}
         times = Counter(decision["event_id"] for decision, _ in own)
-        missing = f" {self._unread} conversations or turns could not be read." if self._unread else ""
-        if self._not_whole:
-            missing += f" {self._not_whole} turns hold no complete decision, so they are not in this list."
+        missing = self._left_out()
         twice = " More than one turn claims this event."
         return [
             _item(
                 decision["event_id"], "listed_decision",
                 {"case": decision["case_id"], "action": decision["action"], "the_pattern_counted": said},
                 "from a turn that names our detector's run. A turn is not signed. Whether the pattern counted"
-                " is told by the hash of its signed content."
-                + (twice if times[decision["event_id"]] > 1 else "") + missing,
+                " is told by the hash of its signed content" + missing + "."
+                + (twice if times[decision["event_id"]] > 1 else ""),
                 [decision["event_id"], decision["case_id"]],
             )
             for decision, said in own if decision["case_id"] in touched

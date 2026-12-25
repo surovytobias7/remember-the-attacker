@@ -1,6 +1,6 @@
 # An investigator that answers from the shared memory
 
-**Exploratory, no part of the study.** An analyst asks about one alert. A Claude agent that knows only the
+**Exploratory, no part of the study.** An analyst asks about one alert, or in question 5 about several cases. A Claude agent that knows only the
 question chooses what to look up in the detectors' shared memory, and answers with the ids it relied on. Code
 runs every lookup and checks the answer. The agent changes no score and stores no memory. It ran on FakeMeko,
 our stand-in, not [live Meko](#on-live-meko).
@@ -77,8 +77,9 @@ It was asked once, as the others, with the same prompt. Our reading:
 No single record holds the answer. The investigator has to find the withdrawal, find the decisions in which the pattern
 counted, and open them to see what is left without it.
 
-It has one lookup more than for the other questions: the decisions of its own bank in the cases in which a pattern
-counted, with the event, the case, the action, and whether the pattern counted. It gives no reason and no advice.
+It has one lookup more than for the other questions: the turns that name its own bank's detector, in the cases in which
+a pattern counted, with the event, the case, the action, and whether the pattern counted. It gives no reason and no advice. So
+after that lookup, which cases to name is no longer hard. What to do about each it still has to find out.
 
 The answer also lists the cases, with one of six actions for each. Afterwards code makes
 [its own list](exchange.md#the-review-list), which the model never sees, and prints the two beside each other: the cases that both name,

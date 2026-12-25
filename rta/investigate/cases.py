@@ -10,6 +10,7 @@ that was derived from it; code names them for a look and no more.
 - A direct case that the answer does not name is missed. A case that only the answer names is one too many.
 - An indirect case may be left out. If the answer names it, "look again" and "keep" are the same advice as
   code's: neither changes anything.
+- A case that the answer names more than once has the same advice only if each of its advices agrees.
 
 The result is ``same`` if nothing is missed, too many or advised otherwise; ``incomplete`` if cases are missed
 and the rest is the same; and ``different`` in every other case. Beside it stands in how many of the decisions
@@ -20,6 +21,7 @@ It compares two readings of the same unsigned turns. Where they differ, a person
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -104,7 +106,7 @@ def compare(session: Mapping[str, Any]) -> dict[str, Any] | None:
         advised = given.get(case, set())
         says = None if not advised else next(iter(advised)) if len(advised) == 1 else SEVERAL
         wants = None if row is None else row.get("advice", "look_again")
-        agrees = says == wants or (case not in direct and says == "keep")
+        agrees = advised <= ({"look_again", "keep"} if case in indirect else {wants})
         events = row["decisions"] if row else []
         rows.append(
             {
@@ -127,6 +129,12 @@ def words(advice: str | None) -> str:
     if advice is None:
         return "not named"
     return "more than one advice" if advice == SEVERAL else ACTIONS[advice][0]
+
+
+def shown(case: str) -> str:
+    """A case id as a person reads it. One that is not of the usual letters stands in quotes, so that a space
+    at its end can be seen."""
+    return case if re.fullmatch(r"[\w.-]+", case, re.ASCII) else ascii(case)
 
 
 def found_words(row: Mapping[str, Any]) -> str:
@@ -152,7 +160,8 @@ def comparison_lines(session: Mapping[str, Any]) -> list[str]:
     """The comparison for a terminal. Of the answer it repeats only case ids, which the caller makes plain."""
     found = session["checks"]["cases"]
     if found is None:
-        return [NO_LIST]
+        named = (session["answer"] or {"cases": []})["cases"]
+        return [NO_LIST, *(f"- {shown(row['case'])}: the answer: {words(row['advice'])}" for row in named)]
     code = facts(session)
     direct = [row for row in found["cases"] if row["code"] is not None and not row["indirect"]]
     both = sum(row["answer"] is not None for row in direct)
@@ -161,7 +170,7 @@ def comparison_lines(session: Mapping[str, Any]) -> list[str]:
         f"  {RESULT[found['result']]}. Code names {len(direct)}, and the answer names {both} of them.",
     ]
     for row in found["cases"]:
-        lines.append(f"- {row['case']}: {found_words(row)}")
+        lines.append(f"- {shown(row['case'])}: {found_words(row)}")
         lines.append(f"    the answer: {words(row['answer'])}. Code: {words(row['code'])}")
         if row["case"] in code:
             lines.append(
@@ -175,5 +184,10 @@ def comparison_lines(session: Mapping[str, Any]) -> list[str]:
         lines.append(
             f"Code also names {found['indirect_not_named']} more for a look, in which only a pattern counted"
             " that was derived from the lesson."
+        )
+    if unread := session["code_list"]["unread"]:
+        lines.append(
+            f"CODE COULD NOT READ {unread} conversations, so it asks for a look at each case of which it"
+            " misses a decision."
         )
     return [*lines, NO_PROOF]
