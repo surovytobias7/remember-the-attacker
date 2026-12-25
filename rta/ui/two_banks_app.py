@@ -1,0 +1,144 @@
+"""The demo's tab "Two banks": a layout over ``rta.ui.two_banks``' view models.
+
+One screen in four steps, each with its one button in the same place: nothing has run; the mistake stands; it
+is withdrawn; the attack is confirmed. The replays run when the viewer starts them, so the page opens as fast
+as without this tab.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from rta.detect.exchange_story import BANKS
+from rta.detect.exchange_world import A, B
+from rta.ui import two_banks as T
+
+try:
+    import plotly.graph_objects as go
+    import streamlit as st
+except ModuleNotFoundError:  # the ui extra is missing: the module imports, but cannot run
+    go = st = None  # type: ignore[assignment]
+
+Pill = Callable[[str, str], str]  # a name in its colour
+Colors = tuple[str, str, str]  # without, with, and the control in which the mistake stands
+STEP = "banks-step"  # 1 to 4 in the session
+WIDE, HIGH = 0.8, 0.74  # a box in the picture, in the picture's own units
+LINES = {  # a box's line, its colour and its fill
+    "valid": ("solid", "#00886d", "#effaf6"),
+    "withdrawn": ("dash", "#dc3c3d", "#fdf1f1"),
+    "open": ("dot", "#666666", "#ffffff"),
+}
+MARKS = {"valid": "signed", "withdrawn": "withdrawn", "open": "not confirmed yet"}
+
+
+def step_to(step: int) -> None:
+    st.session_state[STEP] = step
+
+
+def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
+    step = st.session_state.get(STEP, 1)
+    told = None
+    if step > 1:
+        with st.spinner("Both detectors replay the same world (rules agents, FakeMeko)…"):
+            told = T.tell()
+    act(step, told)
+    if told is None:
+        st.markdown("\n".join(f"- {line}" for line in T.HOW))
+        st.caption(T.COUNTS)
+        return
+    if step > 2:
+        results(told, step, pill, colors)
+    st.plotly_chart(
+        picture(T.boxes(told, step), layout), width="stretch",
+        config={"displayModeBar": False, "staticPlot": True}, key="banks-picture",
+    )  # fmt: skip
+    st.caption(T.picture_note(told, step))
+    if step == 3:
+        st.markdown("\n".join(f"- {line}" for line in T.refusals(told)))
+    if step == 4:
+        st.markdown(T.TRACE)
+        st.table(T.trace_rows(told))
+    st.caption(T.COUNTS)
+    with st.expander("How this example was chosen, and what speaks against it"):
+        st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
+        st.caption("The rule, the count and what is not covered: docs/exchange.md. The same story in two"
+                   " processes: `uv run rta exchange`.")  # fmt: skip
+
+
+def act(step: int, told: T.Told | None) -> None:
+    """What has happened, in two sentences, and the one button that goes on."""
+    with st.container(key="banks-action"):
+        text, button = st.columns([4, 1.2], vertical_alignment="center")
+    if told is None:
+        text.info(T.opening())
+        label, to = T.START, 2
+    elif step == 2:
+        text.warning(T.ran(told))
+        label, to = T.WITHDRAW, 3
+    elif step == 3:
+        text.success(T.taken_back(told))
+        label, to = T.CONFIRM, 4
+    else:
+        text.success(T.stopped(told))
+        label, to = T.AGAIN, 1
+    kind = "secondary" if to == 1 else "primary"
+    button.button(label, key=f"banks-go-{to}", type=kind, on_click=step_to, args=(to,))
+
+
+def results(told: T.Told, step: int, pill: Pill, colors: Colors) -> None:
+    """The result of the viewer's last choice, beside the replay in which it was not made."""
+    sides = T.mistake_sides(told) if step == 3 else T.attack_sides(told)
+    shown = (colors[2] if step == 3 else colors[0], colors[1])
+    for col, side, color in zip(st.columns(2), sides, shown, strict=True):
+        col.markdown(
+            f'<div>{pill(side.name, color)}<span class="rta-mark">evaluator\'s view</span>'
+            f'<div class="rta-verdict">{side.result}</div><div class="rta-step-ups">{side.more}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def picture(boxes: list[T.Box], layout: Callable[..., Any]) -> Any:
+    """The lineage: a box for each signed pattern, in the row of its bank and in the order of time."""
+    fig = go.Figure()
+    at = {}
+    for n, box in enumerate(boxes):
+        at[box.name] = (n, 1 if box.bank == A else 0)
+    for box in boxes:
+        x, y = at[box.name]
+        for parent in box.parents:
+            _arrow(fig, at[parent], (x, y))
+    for box in boxes:
+        x, y = at[box.name]
+        dash, color, fill = LINES[box.state]
+        fig.add_shape(
+            type="rect", x0=x - WIDE / 2, x1=x + WIDE / 2, y0=y - HIGH / 2, y1=y + HIGH / 2,
+            line={"color": color, "width": 2, "dash": dash}, fillcolor=fill,
+        )  # fmt: skip
+        title = f"<s>{box.name}</s>" if box.state == "withdrawn" else box.name
+        fig.add_annotation(
+            x=x, y=y, showarrow=False, align="center", font={"size": 13},
+            text="<br>".join([f"<b>{title}</b>", *box.lines, f"<b>{MARKS[box.state]}</b>"]),
+        )  # fmt: skip
+    for name, y in ((A, 1), (B, 0)):
+        fig.add_annotation(
+            x=-0.47, y=y, text=f"<b>{BANKS[name]}</b>", showarrow=False, xanchor="right", font={"size": 14}
+        )
+    layout(fig, height=230)
+    fig.update_xaxes(visible=False, range=[-0.8, 3.45])
+    fig.update_yaxes(visible=False, range=[-0.45, 1.45])
+    return fig.update_layout(margin={"l": 0, "r": 0, "t": 0, "b": 0})
+
+
+def _arrow(fig: Any, start: tuple[int, int], end: tuple[int, int]) -> None:
+    """From a box's edge to another's: along the row, or from the top or bottom to the other row."""
+    (x0, y0), (x1, y1) = start, end
+    if y0 == y1:
+        tail, head = (x0 + WIDE / 2, y0), (x1 - WIDE / 2, y1)
+    else:
+        up = 1 if y1 > y0 else -1
+        tail, head = (x0 + WIDE / 4, y0 + up * HIGH / 2), (x1 - WIDE / 4, y1 - up * HIGH / 2)
+    fig.add_annotation(
+        x=head[0], y=head[1], ax=tail[0], ay=tail[1], xref="x", yref="y", axref="x", ayref="y",
+        text="", showarrow=True, arrowhead=2, arrowwidth=2, arrowcolor="#666666",
+    )  # fmt: skip

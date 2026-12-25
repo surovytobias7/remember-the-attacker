@@ -9,6 +9,7 @@ depends on it, and the exchange is off in every arm.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -79,8 +80,11 @@ class Run:
     planted: str | None = None
 
 
-async def replay(world: World, row: str, wrong: Wrong | None = None) -> Run:
-    """One row, with both detectors in this process and nothing leaving the machine."""
+async def replay(
+    world: World, row: str, wrong: Wrong | None = None, unsaid: tuple[str, str] | None = None
+) -> Run:
+    """One row, with both detectors in this process and nothing leaving the machine. ``unsaid`` is a bank and
+    the number of a confirmation that its analyst never gives (the demo's control)."""
     names = (BOTH,) if row == ONE else (A, B)
     keys = {name: new_key() for name in names}
     public = {name: key for name, (_, key) in keys.items()}
@@ -91,9 +95,14 @@ async def replay(world: World, row: str, wrong: Wrong | None = None) -> Run:
     if row == PLAIN_LIST:
         first = SharedList("a-1")
         transports = {A: {"decider": first}, B: {"decider": SharedList("b-1", first)}}
+    plans = {name: plan(world, name, wrong, row == WITHDRAWN) for name in names}
+    if unsaid is not None:
+        name, feed_id = unsaid
+        feed = tuple(item for item in plans[name].feed if item.feed_id != feed_id)
+        plans[name] = dataclasses.replace(plans[name], feed=feed)
     sides = {
         name: local(
-            plan(world, name, wrong, row == WITHDRAWN), transports[name], keys[name][0],
+            plans[name], transports[name], keys[name][0],
             trusted(TRUSTS.get(row, {}).get(name, names), public),
         )
         for name in names

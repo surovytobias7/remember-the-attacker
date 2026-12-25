@@ -20,11 +20,13 @@ from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import lesson as L
+from rta.ui import two_banks as B
 from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 from rta.ui import whatif as W
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
+from rta.ui.two_banks_app import banks_tab
 from rta.ui.two_detectors_app import second_tab
 
 try:
@@ -40,6 +42,7 @@ ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
 # Slots 3, 7 and 4 (validated together): memory written, recalled and accepted by code. The last is light
 # on white, so every bar carries its number.
 WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
+JOURNEY = "One attack, step by step"
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
@@ -74,6 +77,9 @@ CSS = """
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
 .st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+/* The eight tabs' names fit beside the sidebar at 1440 pixels. */
+.stTabs [role="tablist"] {gap: 0.7rem;}
+.st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
 .st-key-second-recalled {padding: 0.6rem 1rem;}
 .rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
 .rta-unseen {color: #666666;}
@@ -1030,40 +1036,50 @@ def main() -> None:
         else:
             taught = result  # what it was like without them, to say what they changed
     header(demo, show, wi, taught)
+    # The lesson's button is above the tabs and its result in one of them, which therefore opens: a new key
+    # makes new tabs, and only new tabs open on their default.
+    lessons = st.session_state["lessons"] = (
+        st.session_state.get("lessons", 0) + bool(st.session_state.get("lesson-start"))
+    )  # fmt: skip
     tabs = st.tabs(
         [
-            "One attack, step by step",
             T.TAB,
+            B.TAB,
+            JOURNEY,
             "Memory on vs off",
             "Analyst queue",
             "Activity feed",
             "What memory learned",
             "Meko context",
-        ]
+        ],
+        default=JOURNEY if lessons else None,
+        key=f"tabs-{lessons}",
     )
+    if wi is not None:
+        for tab in tabs[3:7]:
+            tab.caption(W.tab_note(wi))
+        for tab in (tabs[0], tabs[7]):
+            tab.caption(W.STAYS_NOTE)
     with tabs[0]:
+        st.fragment(second_tab)(
+            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
+        )
+    with tabs[1]:
+        st.fragment(banks_tab)(pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF), base_layout)
+    with tabs[2]:
         if wi is None:
             journey_tab(demo, show)
         else:
             whatif_tab(wi, show)
-    if wi is not None:
-        for tab in tabs[2:6]:
-            tab.caption(W.tab_note(wi))
-        for tab in (tabs[1], tabs[6]):
-            tab.caption(W.STAYS_NOTE)
-    with tabs[1]:
-        st.fragment(second_tab)(
-            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
-        )
-    with tabs[2]:
-        comparison_tab(demo)
     with tabs[3]:
-        queue_tab(demo)
+        comparison_tab(demo)
     with tabs[4]:
-        activity_tab(demo)
+        queue_tab(demo)
     with tabs[5]:
-        learning_tab(demo)
+        activity_tab(demo)
     with tabs[6]:
+        learning_tab(demo)
+    with tabs[7]:
         meko_tab(every, args.runs, show)
 
 

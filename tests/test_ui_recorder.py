@@ -23,7 +23,7 @@ def _words(block: Any) -> list[str]:
     tab = getattr(block, "type", "") == "tab"
     out = ["" if tab else str(getattr(block, "label", None) or "")]
     children = getattr(block, "children", None)
-    if children is not None:  # the names of all tabs stand above the first tab
+    if children is not None:  # the names of all tabs stand above the tabs
         out += [c.label for c in children.values() if getattr(c, "type", "") == "tab"]
         return out + [w for child in children.values() for w in _words(child)]
     if getattr(block, "type", "") == "plotly_chart":  # the notes in a chart are text on the page too
@@ -70,6 +70,7 @@ def test_the_recorder_finds_its_places_buttons_and_figures(
     asyncio.run(prepare(tmp_path, R.SEED))
     at = _app(tmp_path, monkeypatch, R.SEED)
     assert at.tabs[-1].label == R.MEKO_TAB
+    assert [t.label for t in at.tabs].count(R.ATTACK_TAB) == 1
     (fold,) = [e for e in at.tabs[-1].expander if e.label == R.LEARNED_FOLD]
     assert not _missing(" ".join(_words(fold)), {"learned": R.MEKO["learned"]})
 

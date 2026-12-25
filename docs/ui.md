@@ -60,17 +60,18 @@ Where a coding agent is installed, Streamlit opens a pop-up, "Help agents write 
 buttons. `rta demo` turns it off with `--logger.hideWelcomeMessage true` and prints the page's address itself,
 which that option hides too. A direct `streamlit run` can show the pop-up.
 
-![The first screen of the demo on development world 105: what the page is, the button to teach the detector, the seven tabs, one attack's result without memory (never flagged, with 5 step-ups) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
+![The tab with one attack on development world 105: what the page is, the button to teach the detector, the eight tabs, one attack's result without memory (never flagged, with 5 step-ups) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
 
 ## What you can try in one minute
 
-Here you are the analyst: you confirm an attack and see what the detector does with it. In the second tab
-you start another detector and try to deceive it ([below](#why-meko-a-second-detector)). Everything else in
-the demo is a replay to watch.
+The page opens on a second detector that you start and try to deceive
+([below](#why-meko-a-second-detector)). In the tab beside it you are the analyst of
+[two banks](#two-banks). Here you teach one detector: you confirm an attack and see what it does with it.
+Everything else in the demo is a replay to watch.
 
-1. Open the demo (world 105). The attack in the chart is W2-05: memory on blocks it 13 minutes before
-   the harm, and memory off never flags it.
-2. Press **Teach the detector yourself**, beside the title. The world is replayed in a few seconds without
+1. Open the demo (world 105) and its tab **One attack, step by step**. The attack in the chart is W2-05:
+   memory on blocks it 13 minutes before the harm, and memory off never flags it.
+2. Press **Teach the detector yourself**, beside the title. It opens that tab from any other. The world is replayed in a few seconds without
    confirmed-2, the confirmation that the example matched. In the same place, the block is gone: at step 5
    the score is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now
    scores every event of W2-05 as memory off does. A yellow line under the title says which earlier attack
@@ -114,17 +115,17 @@ While a confirmation is withheld, a yellow line under the title takes the place 
 the page is: it says what is missing and repeats that this is no result, a synthetic world, FakeMeko and
 no wave 3. The green line after a confirmation repeats it too. The result lines and the chart show memory
 off in every state, so only memory on changes. The three figures compare with all confirmations instead
-of with memory off, and the rest of the first tab shows before and after: the attack that was selected,
+of with memory off, and the rest of that tab shows before and after: the attack that was selected,
 step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an exact
 identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
-campaign that changed, the genuine customers, and both replays' reasons at one step. Tabs 3 to 6 show
+campaign that changed, the genuine customers, and both replays' reasons at one step. Tabs 4 to 7 show
 the what-if replay too, and each says so. The second detector's tab and the Meko context tab stay on the
-replay with all confirmations and say so. A pattern keeps the number it has with all confirmations, so one number means
+replay with all confirmations and say so. The tab with the two banks has a world of its own. A pattern keeps the number it has with all confirmations, so one number means
 one attack on both sides.
 
 ## Why Meko? A second detector
 
-One detector keeps what it learns in its own process, so it could do without Meko. The second tab shows a
+One detector keeps what it learns in its own process, so it could do without Meko. The first tab shows a
 detector that could not: it was not there when A learned. Three steps, each on one screen in a window of
 1440 x 900 pixels (the folds with more are below it), and each with its one button in the same place:
 
@@ -132,7 +133,7 @@ detector that could not: it was not there when A learned. Three steps, each on o
    **Start detector B**. B starts empty: no events, no cases and no patterns. With A it shares Meko and the
    key that signs patterns, and nothing else. It replays everything that comes after A, once without Meko and
    once with it.
-2. **B meets the attack of the first tab.** Without Meko it never flags it. With Meko it blocks it 13 minutes
+2. **B meets the demo's main attack**, W2-05. Without Meko it never flags it. With Meko it blocks it 13 minutes
    before the cash-out: at step 5 of 6 the score is 76 instead of 64, and 72 is needed. Beside the chart stands
    what B got from Meko at that step: confirmed-2, its signature checked, and which of its six steps the case
    shows (four). Press **Plant a forged pattern**.
@@ -151,7 +152,7 @@ page opens as fast as without them, and the saved replays do not change.
 
 **The rule for the example.** An attack fits if B holds or blocks it before the harm with one of A's patterns
 in force, and does so neither without Meko nor on the same Meko without taking patterns. The attack of the
-first tab is shown if it fits, else the first on that world that does, else none, and the tab says so (on
+tab with one attack is shown if it fits, else the first on that world that does, else none, and the tab says so (on
 worlds 104, 109, 116, 117 and 119). The rule was written before the tab, but not blind: the
 [count](second-detector.md#the-result) of every attack was known.
 
@@ -165,6 +166,31 @@ search. On world 100 that changes one of B's 1,040 decisions, and the tab says s
 
 ![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the counts with rule-based agents and what speaks against them](images/ui-second-detector.png)
 
+## Two banks
+
+The tab beside it goes one step further: [two banks teach each other](exchange.md). Each has a detector, an analyst
+and a signing key of its own, and they share only Meko. You are both analysts. Four screens, each with its one button
+in the same place; three clicks and well under a minute:
+
+1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
+2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack. The picture shows Bank B's two
+   signed patterns, and the attack that Bank A's detector blocked on 9 November, in whose case both counted. Press
+   **Withdraw the mistake**.
+3. **It is withdrawn.** Both detectors reject the pattern from then on, also a copy that somebody plants again: they met
+   it in 32 and 33 searches and counted it 0 times. One event of another genuine customer is allowed with score 0; if
+   the mistake stood, it would be a step-up with score 56. Press **Confirm bank A's attack**.
+4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your confirmation
+   the score is 68 there, and the attack is blocked only at the harm. The picture is the whole lineage: who confirmed
+   what, derived from what, and what was withdrawn. The table under it gives the same from the trace.
+
+**Real replays.** It is the story of `uv run rta exchange`, on development world 101 without reused identifiers, whatever
+world is open in the sidebar. Rules agents, FakeMeko, waves 1 and 2 only. Both choices are compared with a replay in
+which they were not made. In the demo both detectors run in one process; a test compares them with the command's two
+processes. It is one chosen example, and a fold says how it was chosen and what speaks against it
+([the count](exchange.md#does-it-help)).
+
+![The end of the tab Two banks: the attack blocked only at the harm without the confirmation and in time with it, the picture of the signed patterns of both banks with arrows for what was derived from what and the withdrawn one crossed out, and the table with the signers, times, parents and the withdrawal](images/ui-two-banks.png)
+
 ## What it shows
 
 The header is short, so that the default attack's result and its whole chart are in sight without
@@ -177,9 +203,14 @@ held out, with the date and where the results are. 🧠 marks memory on recognis
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts
 come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason),
 [`rta/ui/lesson.py`](../rta/ui/lesson.py) (the button beside the title and what it says) and
-[`rta/ui/guide.py`](../rta/ui/guide.py). Then seven tabs:
+[`rta/ui/guide.py`](../rta/ui/guide.py). Then eight tabs:
 
-1. **One attack, step by step.** In this order:
+1. **Why Meko? A second detector.** Detector A has stopped, and a new detector B has only what A wrote to
+   Meko: one attack without and with it, and a forged pattern that B rejects. It has
+   [a section of its own](#why-meko-a-second-detector).
+2. **Two banks.** Two detectors that share only Meko learn from each other, and take back what was wrong. It has
+   [a section of its own](#two-banks).
+3. **One attack, step by step.** In this order:
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
      it did so only at or after the harm, or that it never flagged it. A small line under each result
      counts the step-ups: all that the attack got if it was never flagged (5 of W2-05's 6 events without
@@ -249,10 +280,7 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    transparency only and changes nothing. Recalled signals are not passed to the channel agents.
    An event without new signals shows the case update whose standing
    score applies; an event outside a case says so.
-2. **Why Meko? A second detector.** Detector A has stopped, and a new detector B has only what A wrote to
-   Meko: one attack without and with it, and a forged pattern that B rejects. It has
-   [a section of its own](#why-meko-a-second-detector).
-3. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
+4. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
    genuine customers flagged and stepped up per arm before wave 3, and every wave-1 and wave-2
    campaign with each arm's outcome, first flag and lead (with what the lead is measured
    against) and what carried the lead: the strongest memory evidence at memory on's first flag, in the
@@ -262,7 +290,7 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    event of theirs before wave 3, not labelled as an attack, got a hold or block (or a step-up).
    This is not the protocol's whole-month benign figure in `summary.json`, which reaches into
    wave 3 and leaves out wave-3 victims.
-4. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
+5. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
    protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
    action so far, first hold or block, peak score, the confirmed patterns memory
    recognised (🧠 with the match kind), the first two signals with the number of the others, and
@@ -274,16 +302,16 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    campaign it came from with its crew and ring; a case
    opens with all its signals and in the Why panel at its first hold or block, or at its
    highest-scoring update.
-5. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
+6. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
    "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns
    counted for the first time in a case.
-6. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
+7. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
    indicator or behaviour), and how many search candidates code verified or rejected; the case
    updates that counted a pattern over time; and how many signals each channel agent wrote, how
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
    charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
-7. **Meko context.** What one case stored in Meko and read from it: a notice, the case, six boxes and four
+8. **Meko context.** What one case stored in Meko and read from it: a notice, the case, six boxes and four
    folds with the details. On the default world 105 the tab opens as one screen in a window of 1440 x 900
    pixels; on most other worlds, and for some other cases, longer texts in the boxes push the last fold's
    edge or title below the window. The notice says that
@@ -487,8 +515,8 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   [`tests/test_ui_gaps.py`](../tests/test_ui_gaps.py), with held-out inputs scrambled.
 - [`rta/ui/verdict.py`](../rta/ui/verdict.py): the first thing the demo shows, one attack's result per
   run and the sentence on why, pure Python like `data.py`. Tested in
-  [`tests/test_ui_verdict.py`](../tests/test_ui_verdict.py) on worlds 105 and 100, with the order of the
-  first tab and a check that no internal name is on the first screen.
+  [`tests/test_ui_verdict.py`](../tests/test_ui_verdict.py) on worlds 105 and 100, with the order of its
+  tab and a check that no internal name is on it or above it.
 - [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
   intro, why the case is shown and what memory cost, the "memory recognised" texts (the arm's view,
   which never names a campaign, crew or ring) and their evaluator's-view captions, and the Meko
@@ -505,6 +533,10 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   [`rta/ui/two_detectors_app.py`](../rta/ui/two_detectors_app.py) lays it out. Tested in
   [`tests/test_ui_two_detectors.py`](../tests/test_ui_two_detectors.py) against the study's replays and its
   counts, with the whole way through the app.
+- [`rta/ui/two_banks.py`](../rta/ui/two_banks.py): the tab with the two banks, pure Python: its replays, the picture's
+  boxes and the words. [`rta/ui/two_banks_app.py`](../rta/ui/two_banks_app.py) lays it out. Tested in
+  [`tests/test_ui_two_banks.py`](../tests/test_ui_two_banks.py) against the signed lineage, the committed count and the
+  two processes of `rta exchange`, with the whole way through the app.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, the case files and, with memory on, the pattern cards and the

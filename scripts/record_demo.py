@@ -900,6 +900,7 @@ def _open_demo(browser: Browser, url: str, width: int, scale: float = 2) -> Any:
     page.goto(url)
     if page.evaluate(FIXED_WIDTH_SYSTEM_FONT):
         page.add_style_tag(content="svg text {font-family: sans-serif !important}")
+    page.get_by_role("tab", name=ATTACK_TAB).click()  # the page opens on the second detector's tab
     page.get_by_role("heading", name="Why? The decision trace").wait_for()
     return page
 
@@ -941,6 +942,7 @@ WHY = "Memory recognised a confirmed attack pattern"  # only memory on's column 
 TEACH = "Teach the detector yourself"  # takes the confirmation away
 CONFIRM = "Confirm this attack"  # gives it back
 PICKER, EASY_CASE = "Attack in the chart", "W2-02"
+ATTACK_TAB = "One attack, step by step"
 MEKO_TAB = "Meko context"  # the last of the tabs, which are above the results
 LEARNED_FOLD = "What the system learned, and what it could not find"
 

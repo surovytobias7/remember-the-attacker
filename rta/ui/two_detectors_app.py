@@ -21,7 +21,7 @@ try:
 except ModuleNotFoundError:  # the ui extra is missing: the module imports, but cannot run
     st = None  # type: ignore[assignment]
 
-Chart = Callable[[T.Meeting, T.Example], Any]  # draws the attack's two lines, as on the first tab
+Chart = Callable[[T.Meeting, T.Example], Any]  # draws the attack's two lines, as for the demo's main attack
 Pill = Callable[[str, str], str]  # a name in its colour
 Colors = tuple[str, str, str]  # of B without Meko, B with Meko and the control
 RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
@@ -48,7 +48,7 @@ def second_tab(
     pill: Pill,
     colors: Colors,
 ) -> None:
-    """The tab for ``base``'s world, whose chosen example on the first tab is ``show``."""
+    """The tab for ``base``'s world, whose main attack is ``show``."""
     seed = base.seed
     at, step = st.session_state.get(STEP, (seed, 1))
     if at != seed:

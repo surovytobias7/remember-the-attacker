@@ -222,7 +222,7 @@ def pick_case(
         format_func=lambda c: G.case_label(c, queue.get(c), recognised.get(c, ())),
         help="Each label gives the case's account, its most severe action and, after "
         f"{G.RECOGNISED}, the confirmed patterns memory recognised in it. The tab opens on the case of the "
-        "chosen example when there is one (see the first tab).",
+        "chosen example when there is one (see One attack, step by step).",
     )
     context = M.case_context(meko, case_id)
     if case_id != opens_on:
