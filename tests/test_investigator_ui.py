@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import subprocess
+import sys
 from html import escape
 from pathlib import Path
 
@@ -124,7 +126,7 @@ def test_on_another_world_the_tab_links_to_the_sessions_world(runs, monkeypatch)
     at.segmented_control(key="ask-question").set_value(1).run()
     tab = _tab(at)
     assert not tab.toggle
-    assert "[open that world](?world=105)" in _words(tab)
+    assert "[open that world](?world=105&tab=Ask%20why)" in _words(tab)
 
 
 def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_path):
@@ -134,3 +136,10 @@ def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_pa
     assert "cannot be shown" in _tab(at).error[0].value
     assert D.DEFAULT_SEED == 105
     assert len(at.tabs[0].markdown) > 2
+
+
+def test_pandas_is_there_before_the_page_draws():
+    """Streamlit imports it at the first table. A click at that moment starts a second run beside the import, whose
+    charts then fail on half a pandas. The race itself needs a browser."""
+    found = "import sys, rta.ui.investigator_app; sys.exit('pandas' not in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", found], check=False).returncode == 0  # noqa: S603
