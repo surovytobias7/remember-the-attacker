@@ -135,6 +135,7 @@ class FakeMeko:
     conversations: dict[str, dict[str, Any]] = field(default_factory=dict)
     messages: dict[str, dict[str, Any]] = field(default_factory=dict)
     artifacts: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    files: dict[tuple[str, str], bytes] = field(default_factory=dict)  # an artifact's bytes, by the same key
     documents: dict[str, dict[str, _Document]] = field(default_factory=dict)  # datapack -> key -> doc
     tokens: list[dict[str, Any]] = field(default_factory=list)
     datapacks: dict[str, str] = field(default_factory=dict)  # name -> id, made by datapack_create
@@ -225,6 +226,35 @@ class FakeMeko:
             if self.verbatim_extraction:
                 self._extract(args)
         return {"status": "accepted", "message_id": mid, "conversation_id": args["conversation_id"]}
+
+    def _conversation_list(self, args: dict[str, Any]) -> dict[str, Any]:
+        """One page of the datapack's conversations, the newest first (live Meko: the last used first)."""
+        rows = [c for c in self.conversations.values() if c["datapack_id"] == args["datapack_id"]][::-1]
+        start, size = int(args.get("offset") or 0), int(args.get("limit") or 20)
+        page = [{"id": c["id"], "agent_id": c["agent_id"], "title": c["title"]} for c in rows]
+        return {"conversations": page[start : start + size], "has_more": start + size < len(rows)}
+
+    def _conversation_get(self, args: dict[str, Any]) -> dict[str, Any]:
+        """A conversation of the datapack, for the agent it belongs to, with its turns in the order they were
+        stored: what the recorded reply holds, but no time and no account."""
+        record = self.conversations[args["conversation_id"]]
+        owner = args.get("agent_id")
+        if record["datapack_id"] != args["datapack_id"] or owner not in (None, record["agent_id"]):
+            raise MekoError("conversation_get", '{"error": "not_found"}', "not_found")
+        turns = [m for m in self.messages.values() if m["conversation_id"] == record["id"]]
+        answer = {key: record[key] for key in ("id", "agent_id", "run_id", "title")}
+        if not args.get("include_messages"):
+            return {**answer, "message_count": len(turns)}
+        start, size = int(args.get("offset") or 0), int(args.get("limit") or 100)
+        fields = ("message_id", "conversation_id", "input", "output", "reasoning", "plan")
+        return {
+            **answer,
+            "message_count": len(turns),
+            "messages": [
+                {**{key: m.get(key) for key in fields}, "metadata": json.loads(m.get("metadata") or "{}")}
+                for m in turns[start : start + size]
+            ],
+        }
 
     def _extract(self, args: dict[str, Any]) -> None:
         """Simulated extraction: the turn's input, verbatim, as a memory of the turn's datapack. Like
@@ -371,7 +401,14 @@ class FakeMeko:
                 "size_bytes": len(content),
                 "stored_in": "db",
             }
+            self.files[key] = content
         return dict(self.artifacts[key])
+
+    def _artifact_get(self, args: dict[str, Any]) -> dict[str, Any]:
+        key = (args["datapack_id"], args["content_hash"])
+        if key not in self.artifacts:
+            raise MekoError("artifact_get", '{"error": "ARTIFACT_NOT_FOUND"}', "ARTIFACT_NOT_FOUND")
+        return {**self.artifacts[key], "content_base64": base64.b64encode(self.files[key]).decode()}
 
     def _datapack_create(self, args: dict[str, Any]) -> dict[str, Any]:
         name = args.get("name")
