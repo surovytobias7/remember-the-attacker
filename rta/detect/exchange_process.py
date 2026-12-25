@@ -9,8 +9,7 @@ of a single process.
 Each detector makes its own key pair and tells the parent the public key only; the parent hands each the
 public keys to trust, as two banks would exchange them outside Meko.
 
-Live, each process would open its own gateway to Meko: :func:`detector` takes how to open one. No command does
-that yet.
+Live, each process opens its own connection to Meko (``rta.detect.exchange_live``).
 """
 
 from __future__ import annotations
@@ -39,13 +38,15 @@ from rta.detect.exchange_world import (
 )
 from rta.detect.noreuse import World
 from rta.detect.pipeline import RunResult
-from rta.memory import FakeMeko, MekoError, MemoryGateway
-from rta.memory.errors import QuotaExhausted
+from rta.memory import FakeMeko, MekoError, errors
 
 # What the parent and a detector say to each other: (one of these words, a value).
 PUBLIC, TRUST, TICK, EVENT, FINISH = "public", "trust", "tick", "event", "finish"
 CALL, ANSWER, REFUSED, DONE, FAILED = "call", "answer", "refused", "done", "failed"
-Open = Callable[[str], Mapping[str, MemoryGateway]]  # a detector's name -> its agents' gateways
+
+
+class Stopped(RuntimeError):
+    """A detector's process failed or died."""
 
 
 class PipeTransport:
@@ -62,29 +63,28 @@ class PipeTransport:
         self.pipe.send((CALL, (tool, dict(args))))
         word, value = self.pipe.recv()
         if word == REFUSED:
-            quota, message, code = value
-            raise (QuotaExhausted if quota else MekoError)(tool, message, code)
+            kind, message, code = value
+            raise getattr(errors, kind, MekoError)(tool, message, code)
         return value
 
     async def aclose(self) -> None:
         return None
 
 
-def detector(pipe: Connection, what: Plan, open_gateways: Open | None = None) -> None:
+def detector(pipe: Connection, what: Plan) -> None:
     """The whole life of one detector's process."""
     with suppress(EOFError, BrokenPipeError):  # the parent is gone, so nobody waits for an answer
         try:
-            asyncio.run(_work(pipe, what, open_gateways))
+            asyncio.run(_work(pipe, what))
         except Exception as exc:
             pipe.send((FAILED, f"{type(exc).__name__}: {exc}"))
 
 
-async def _work(pipe: Connection, what: Plan, open_gateways: Open | None) -> None:
+async def _work(pipe: Connection, what: Plan) -> None:
     key, public = new_key()
     pipe.send((PUBLIC, public))
     _, trust = pipe.recv()
-    opened = gateways(PipeTransport(pipe), what.name) if open_gateways is None else open_gateways(what.name)
-    side = await open_local(what, opened, key, trust)
+    side = await open_local(what, gateways(PipeTransport(pipe), what.name), key, trust)
     while True:
         word, value = pipe.recv()
         if word == TICK:
@@ -100,11 +100,11 @@ async def _work(pipe: Connection, what: Plan, open_gateways: Open | None) -> Non
 class Remote:
     """A detector in a process of its own, as the parent sees it."""
 
-    def __init__(self, what: Plan, store: FakeMeko) -> None:
+    def __init__(self, what: Plan, store: Any, target: Callable[..., None] = detector, *more: Any) -> None:
         self.plan, self.store = what, store
         context = get_context("spawn")
         self.pipe, theirs = context.Pipe()
-        self.process = context.Process(target=detector, args=(theirs, what), daemon=True)
+        self.process = context.Process(target=target, args=(theirs, what, *more), daemon=True)
         self.process.start()
         theirs.close()  # so that a detector that died is the end of the pipe, and not silence
 
@@ -117,21 +117,25 @@ class Remote:
         while True:
             try:
                 word, value = self.pipe.recv()
-            except EOFError:
-                raise RuntimeError(f"the detector of {self.plan.name} stopped without a word") from None
-            if word == CALL:
-                self.pipe.send(await self._answer(*value))
-            elif word == FAILED:
-                raise RuntimeError(f"the detector of {self.plan.name} failed: {value}")
+                if word == CALL:
+                    self.pipe.send(await self._answer(*value))
+            except (EOFError, ConnectionError):
+                raise Stopped(f"the detector of {self.plan.name} stopped without a word") from None
+            if word == FAILED:
+                raise Stopped(f"the detector of {self.plan.name} failed: {self._why(value)}")
             elif word == last:
                 return value
+
+    def _why(self, value: Any) -> str:
+        """The reason in what a detector said last."""
+        return str(value)
 
     async def _answer(self, tool: str, args: Mapping[str, Any]) -> tuple[str, Any]:
         try:
             return ANSWER, await self.store.call(tool, args)
         except MekoError as exc:
             message = str(exc).removeprefix(f"{tool} failed: ")
-            return REFUSED, (isinstance(exc, QuotaExhausted), message, exc.code)
+            return REFUSED, (type(exc).__name__, message, exc.code)
 
     async def meet(self) -> str:
         """The public key that the detector made."""
@@ -157,11 +161,15 @@ class Remote:
             self.process.join(5)
 
 
-async def introduce(sides: Mapping[str, Remote], trusts: Mapping[str, tuple[str, ...]] | None = None) -> None:
-    """The banks exchange their public keys, outside Meko. ``trusts`` says whose each takes; default: all."""
+async def introduce(
+    sides: Mapping[str, Remote], trusts: Mapping[str, tuple[str, ...]] | None = None
+) -> dict[str, str]:
+    """The banks exchange their public keys, outside Meko. ``trusts`` says whose each takes; default: all.
+    Returns the public keys."""
     public = {name: await side.meet() for name, side in sides.items()}
     for name, side in sides.items():
         side.pipe.send((TRUST, trusted((trusts or {}).get(name, tuple(sides)), public)))
+    return public
 
 
 @dataclass
