@@ -52,8 +52,10 @@ COMPARISON, QUEUE, LEARNED, MEKO = MORE_TABS = (
     "Memory on vs off", "Analyst queue", "What memory learned", "Meko context",
 )  # fmt: skip
 # What the one-attack tab has under its chart, in one closed fold.
-REST = "More about this attack: how memory recognised it, every event, and the decision trace"
-REST_WHAT_IF = "More: every attack before and after, and the decision trace"
+# The story is always the chosen example's, whichever attack the chart shows.
+REST = "More: how memory recognised the chosen example, every event of this attack, and the decision trace"
+REST_NO_EXAMPLE = "More: every event of this attack, and the decision trace"
+REST_WHAT_IF = "More: the wave-2 attacks before and after, and the decision trace"
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
@@ -549,7 +551,7 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
             V.reason(demo, campaign),
             timeline_figure(rows, campaign, demo.cutoff, show, label_at=label_at),
         )
-    with st.expander(REST):
+    with st.expander(REST if show is not None else REST_NO_EXAMPLE):
         journey_rest(demo, show, campaign, rows)
 
 

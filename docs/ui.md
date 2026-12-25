@@ -292,9 +292,11 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
      evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
      where memory on first counted the confirmed pattern.
    - **The attack in the chart** can be changed under it.
-   - **One closed fold** holds all the rest, "More about this attack: how memory recognised it, every event, and the
-     decision trace". While a confirmation is withheld it is "More: every attack before and after, and the decision
-     trace".
+   - **One closed fold** holds all the rest, "More: how memory recognised the chosen example, every event of this
+     attack, and the decision trace". The story in it stays the chosen example's when another attack is in the chart;
+     on a world without a chosen example the title leaves it out. While a confirmation is withheld, the fold is
+     "More: the wave-2 attacks before and after, and the decision trace", and the withheld attacks' events stand above
+     it in folds of their own.
 
    In the fold:
    - **Three figures of the whole world**, memory on against memory off: wave-2 campaigns caught before

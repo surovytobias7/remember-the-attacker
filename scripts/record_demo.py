@@ -946,7 +946,9 @@ CONFIRM = "Confirm this attack"  # gives it back
 PICKER, EASY_CASE = "Attack in the chart", "W2-02"
 ATTACK_TAB = "One attack, step by step"  # the tabs are above the results
 MORE_TAB, MEKO_TAB = "More", "Meko context"  # the second is inside the first
-REST_FOLD = "More about this attack: how memory recognised it, every event, and the decision trace"
+REST_FOLD = (
+    "More: how memory recognised the chosen example, every event of this attack, and the decision trace"
+)
 LEARNED_FOLD = "What the system learned, and what it could not find"
 
 

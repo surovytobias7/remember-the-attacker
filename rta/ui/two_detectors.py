@@ -93,7 +93,7 @@ COUNTS = (
 )
 BESIDE_A_LIST = (  # on the screen, in place of the counts, which are in the fold
     "**What Meko is for:** it keeps each pattern, the decisions it led to and its withdrawal. From "
-    "these a bank finds the cases that a mistake touched: see the tab Two banks. For catching attacks "
+    "these a bank can list the cases that a mistake touched: see the tab Two banks. For catching attacks "
     "alone, a plain shared list does as well."
 )
 LIMITS = (
