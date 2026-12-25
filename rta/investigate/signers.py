@@ -41,9 +41,8 @@ from rta.detect.shared_patterns import (
     TEXT_CHANGED,
     TOO_FEW_STEPS,
     UNSIGNED,
-    _Malformed,
 )
-from rta.memory import MekoError, MemoryGateway, MemoryHit
+from rta.memory import BudgetExceeded, MekoError, MemoryGateway, MemoryHit
 
 READER = "investigator"  # the name of its own key, which signs nothing
 MOST = 12  # patterns of one turn that code says something about
@@ -178,7 +177,16 @@ class Signers:
 
     async def turn(self, gateway: MemoryGateway, decision: Mapping[str, Any]) -> tuple[str, list[str]]:
         """What code finds in Meko now about the patterns that a turn's exchange record names, and the ids
-        that an answer may give for it: the names that every reader understands."""
+        that an answer may give for it: the names that every reader understands. Any agent of the account can
+        log a turn, so one that is not in our form gets fixed words and takes no other turn with it."""
+        try:
+            return await self._turn(gateway, decision)
+        except (MekoError, BudgetExceeded):
+            raise
+        except Exception:  # its fields may hold anything
+            return " What it says of its signers is not in our form, so code compared none of it.", []
+
+    async def _turn(self, gateway: MemoryGateway, decision: Mapping[str, Any]) -> tuple[str, list[str]]:
         words, ids = self._named(decision["exchange"])
         accepted = {m.get("pattern_id"): m["memory_id"] for m in decision["memories"] if m["accepted"]}
         counted = [p["pattern_id"] for p in decision["exchange"]["patterns"] if p["counted"]]
@@ -214,11 +222,8 @@ class Signers:
 
     def _named(self, said: Mapping[str, Any]) -> tuple[str, list[str]]:
         rows = [*said["patterns"], *said["parents"]]
-        try:
-            named = {_ref({"pattern_id": r["number"], "run": r["run"], "sha256": r["sha256"],
-                           "signer": r["key"]}): r for r in reversed(rows)}  # fmt: skip
-        except (_Malformed, KeyError):
-            return " What it says of its signers is not in our form, so code compared none of it.", []
+        named = {_ref({"pattern_id": r["number"], "run": r["run"], "sha256": r["sha256"],
+                       "signer": r["key"]}): r for r in reversed(rows)}  # fmt: skip
         if not named:
             return "", []
         claimed = {w["pattern_id"] for w in said["withdrawals"]}
