@@ -124,7 +124,7 @@ read them.
 In the first and the last row nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
 example above; in the first it is gone if the detector flags about 4 to 5 times as many genuine customers. Where
 attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko catches more: 97 of
-120, against 71 with the patterns (the first detector, fixed rules; [all counts](docs/submission.md#what-meko-adds)).
+120, against 71 with the patterns (the empty detector, fixed rules; [all counts](docs/submission.md#what-meko-adds)).
 
 ## Limits
 
