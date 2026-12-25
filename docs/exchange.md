@@ -1,6 +1,7 @@
 # Two detectors that teach each other
 
-**Opt-in, and off in every arm.** It is tested on FakeMeko, the project's stand-in for Meko, never on live Meko.
+**Opt-in, and off in every arm.** It is tested on FakeMeko, the project's stand-in for Meko. On live Meko it
+<!-- live-status -->has not run<!-- /live-status -->.
 
 With the [shared patterns](shared-memory.md) detector A teaches a detector B that starts empty. Both hold one key, and a
 wrong confirmation cannot be taken back. This mode answers three questions that a bank would ask:
@@ -110,6 +111,50 @@ uv run rta exchange --complete-turns
 ```
 
 It changes no decision. A turn is not signed, so it is a note of what code saw. The proof is the pattern's signature.
+
+## The live run
+
+The story can run on live Meko once, up to the attack that it is about. Each bank's detector is an operating-system
+process with a key, a run id and a connection to Meko of its own. They share the Meko account and two datapacks. One
+works while the other waits, because every event has its place in time. The run also measures how long after its write a
+pattern and the withdrawal show up in a listing and in a search.
+
+After each write, also the other bank's, a detector waits 14 seconds before it reads, as in every live run of the
+project. If the listing is still late, the withdrawn pattern counts until a listing holds the withdrawal.
+
+**The runbook.** It needs the owner's yes.
+
+1. The dry run on FakeMeko. It prints the most calls of each quota bucket, and whether January holds them beside the
+   live replication:
+
+   ```sh
+   uv run rta exchange --memory live
+   ```
+
+2. Count the datapacks that the Meko portal lists. Ask what would refuse the run now; this calls nothing:
+
+   ```sh
+   RTA_MEKO_MODE=live uv run rta exchange --memory live --check --datapacks <N>
+   ```
+
+3. Start it, about 35 minutes. Give it a service of its own: it must outlive the shell.
+
+   ```sh
+   RTA_MEKO_MODE=live uv run rta exchange --memory live --live-confirm --datapacks <N>
+   ```
+
+4. **If it fails**, it is not repeated. Its `live.json` says `failed` and why, and files that end with
+   `.partial.jsonl` hold what the detectors had decided. Another start needs a reason: `--again "<why>"`.
+5. **When it is complete**, write the result below from the run's folder, read it, and open a pull request:
+
+   ```sh
+   uv run rta exchange --publish data/generated/exchange/<run>
+   ```
+
+A complete run is never run again, also not for a better number.
+
+<!-- live-result: `rta exchange --publish` writes this section, never by hand -->
+<!-- /live-result -->
 
 ## What is rejected
 

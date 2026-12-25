@@ -1,5 +1,5 @@
-"""``rta exchange``: two detectors that teach each other over Meko, told on one world, or counted on all
-(docs/exchange.md). FakeMeko only."""
+"""``rta exchange``: two detectors that teach each other over Meko, told on one world, or counted on all, both
+on FakeMeko; and the story once on live Meko, with its dry run (docs/exchange.md)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import argparse
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+from rta.commands._outside import add_options, print_calls, print_check
 
 KINDS = {
     "normal": "normal worlds: the returning attackers reuse a part of their identifiers",
@@ -27,9 +29,14 @@ ROWS = {
 def register(commands: argparse._SubParsersAction) -> None:
     exchange = commands.add_parser(
         "exchange",
-        help="two detectors that teach each other over Meko and take back what was wrong, on FakeMeko"
-        " (docs/exchange.md)",
+        help="two detectors that teach each other over Meko and take back what was wrong, on FakeMeko, or"
+        " once on live Meko (docs/exchange.md)",
     )
+    exchange.add_argument(
+        "--memory", choices=("fake", "live"), default="fake",
+        help="live: the story as a live run, which stays a dry run on FakeMeko without --live-confirm"
+        " (default: fake, the story alone)",
+    )  # fmt: skip
     exchange.add_argument(
         "--count", action="store_true", help="count it on all development worlds, instead of one as a story"
     )
@@ -43,13 +50,43 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="with --count: how many worlds to replay at once (default: one per processor core, at most 4)",
     )  # fmt: skip
     exchange.add_argument(
-        "--out", type=Path, default=Path("data/generated/exchange"),
-        help="with --count: output directory (default %(default)s, ignored by git)",
+        "--publish", type=Path, default=None, metavar="RUN",
+        help="write the public results file and the page's section of the completed live run in this folder;"
+        " offline",
     )  # fmt: skip
+    exchange.add_argument(
+        "--rehearsal", type=Path, default=None, metavar="FOLDER",
+        help="with --publish: take a dry run instead, and write into this folder, marked as a rehearsal",
+    )  # fmt: skip
+    add_options(exchange, "exchange", again="a failed one")
     exchange.set_defaults(handler=_exchange)
 
 
+def _refusal(args: argparse.Namespace) -> str | None:
+    """What does not go together."""
+    if args.rehearsal is not None and args.publish is None:
+        return "--rehearsal goes with --publish"
+    if args.publish is not None and (args.count or args.complete_turns or args.memory == "live"):
+        return "--publish goes alone, or with --rehearsal"
+    if args.memory == "live":
+        if args.count or args.complete_turns:
+            return "--memory live runs the story, with complete turns: give it without --count and the like"
+        if args.check and args.live_confirm:
+            return "--check only looks; give it without --live-confirm"
+        return None
+    if args.check or args.live_confirm or args.portal or args.again or args.datapacks is not None:
+        return "--check, --live-confirm, --datapacks, --portal and --again go with --memory live"
+    return None
+
+
 def _exchange(args: argparse.Namespace) -> int:
+    if refusal := _refusal(args):
+        print(refusal)
+        return 2
+    if args.publish is not None:
+        return _publish(args)
+    if args.memory == "live":
+        return _live(args)
     if args.count:
         if args.complete_turns:
             print("--complete-turns goes with the story, not with --count")
@@ -70,6 +107,116 @@ def _exchange(args: argparse.Namespace) -> int:
     )  # fmt: skip
     print("\n".join([*story.lines(told), *more]))
     print("\nOne chosen development world, with rules agents. What it brings on all: docs/exchange.md")
+    return 0
+
+
+def _live(args: argparse.Namespace) -> int:
+    import asyncio
+
+    from rta.commands import settings_or_report
+    from rta.detect.live import LiveRunFailed
+    from rta.detect.live_log import LiveRunRefused
+    from rta.detect.showcase import ShowcaseOptions
+
+    settings = settings_or_report()
+    if settings is None:
+        return 2
+    options = ShowcaseOptions(
+        confirmed=args.live_confirm, datapacks=args.datapacks, portal=dict(args.portal) or None,
+        again=args.again,
+    )  # fmt: skip
+    try:
+        return asyncio.run(_run(args, settings, options))
+    except LiveRunRefused as exc:
+        print(f"exchange run refused (nothing was spent): {exc}")
+        return 2
+    except LiveRunFailed as exc:
+        where = exc.runs[0]["directory"] if exc.runs else "rta live runs"
+        print(f"exchange run failed: {exc}. It is not repeated; what it did is in {where}")
+        return 3
+
+
+async def _run(args: argparse.Namespace, settings: Any, options: Any) -> int:
+    import tempfile
+
+    from rta.detect.exchange_live import LIVE, run_exchange
+    from rta.detect.showcase import report
+
+    if not (args.check or args.live_confirm):
+        record = await run_exchange(args.out, options, settings, dry_out=args.out)
+        _print_run(record, live=False)
+        _print_january(record["january"])
+        return 0
+    with tempfile.TemporaryDirectory(prefix="rta-exchange-") as folder:  # the calls, counted offline
+        record = await run_exchange(args.out, options, settings, dry_out=Path(folder))
+    if args.live_confirm:
+        _print_run(record, live=True)
+        return 0
+    lines = report(LIVE, settings, options, record["allocation"])
+    return print_check(lines, "exchange run", record["live_minutes"])
+
+
+def _print_run(record: Mapping[str, Any], *, live: bool) -> None:
+    from rta.detect.exchange_publish import seconds
+    from rta.detect.noreuse import CUTOFF
+
+    print_calls(record, live=live)
+    for line in record["incomplete"]:
+        print(f"  INCOMPLETE: {line}")
+    block = record["block"]
+    print(f"\nworld {record['seed']}, no reuse, up to {record['until']}: {record['processes']} processes")
+    print(
+        f"{block['event_id']} of {block['case_id']}: {block['action']} at {block['score']} (cutoff"
+        f" {CUTOFF}); {block['alone']} if each bank has a Meko of its own (offline)"
+    )
+    for one in block["brought_by"]:
+        print(f"  it counts {one['pattern']}, signed by {one['signed_by']}: memory {one['memory_id']}")
+    if taken := record["withdrawal"]:
+        print(f"{taken['by']} took back a pattern: memory {taken['memory_id']}")
+    for name, row in record["after"].items():
+        print(f"  after that {name} got it or its copy back in {row['updates']} case updates,"
+              f" and counted it in {row['counted']}")  # fmt: skip
+    print("\nseconds from a write until it shows up" + ("" if live else " (FakeMeko: at once)"))
+    print(f"{'':<22}{'in a listing':<34}in a search")
+    for row in record["delays"]:
+        print(f"{row['what']:<22}{seconds(row['listed']):<34}{seconds(row.get('found'))}")
+    changed = (f"{who} {n} of {record['events'][who]}" for who, n in record["decided_otherwise"].items())
+    print(f"\nevents decided otherwise than in the dry run: {', '.join(changed)}")
+    if live:
+        print(f"it took {record['minutes']} minutes")
+    else:
+        print(f"a live run would take about {record['live_minutes']} minutes")
+    print(f"in the portal: datapacks {' and '.join(record['datapack_names'].values())}")
+    print("One chosen development world with rules agents: not a result of the study.")
+    print(f"written to {record['directory']}")
+
+
+def _print_january(rows: Any) -> None:
+    print("\ndoes January hold it beside the live replication and its two repeats?")
+    print(f"{'quota bucket':<16}{'at most':>9}{'monthly cap':>13}{'kept':>8}{'left':>8}")
+    for row in rows:
+        print(f"{row['bucket']:<16}{row['most']:>9}{row['cap']:>13}{row['january']:>8}{row['left']:>8}"
+              f"  {'fits' if row['fits'] else 'DOES NOT FIT'}")  # fmt: skip
+    print("By the caps alone. What this month's ledger still holds: --check")
+
+
+def _publish(args: argparse.Namespace) -> int:
+    from rta.detect.exchange_publish import publish
+    from rta.detect.publish_live import Refused
+
+    docs = Path(__file__).resolve().parents[2] / "docs"
+    try:
+        done = publish(args.publish, docs, args.rehearsal)
+    except Refused as exc:
+        print(f"not published, and nothing was written: {exc}")
+        return 2
+    for line in done.public["incomplete"]:
+        print(f"INCOMPLETE: {line}")
+    print(f"written: {done.results}\nwritten: {done.page}")
+    if args.rehearsal is None:
+        print("next: read both, and open a PR")
+    else:
+        print("a rehearsal on FakeMeko: never publish these files")
     return 0
 
 

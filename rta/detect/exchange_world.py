@@ -137,7 +137,7 @@ class Local:
         self.plan, self.memory = what, memory
         self.pipeline = BankPipeline(
             json.loads(json.dumps(what.accounts)), make_agents("rules"), memory, list(what.feed),
-            run_id=RUNS[what.name], withdrawals=what.withdrawals, cutoff=CUTOFF, **whole,
+            run_id=memory.gateways["decider"].run_id, withdrawals=what.withdrawals, cutoff=CUTOFF, **whole,
         )  # fmt: skip
         self.pipeline.if_flagged = what.if_flagged
 
@@ -175,9 +175,13 @@ def trusted(names: Iterable[str], public: Mapping[str, str]) -> dict[str, str]:
 
 
 async def lockstep(
-    world: World, sides: Mapping[str, Side], between: Callable[[int], Awaitable[None]] | None = None
+    world: World,
+    sides: Mapping[str, Side],
+    between: Callable[[int], Awaitable[None]] | None = None,
+    until: str | None = None,
 ) -> None:
-    """Every event of the world in its order. ``between`` is called between the analysts and the event."""
+    """Every event of the world in its order. ``between`` is called between the analysts and the event.
+    ``until``: the last event; what the analysts would say after it stays unsaid."""
     for event in json.loads(json.dumps(world.events)):
         t = epoch(event["ts"])
         for side in sides.values():
@@ -185,6 +189,8 @@ async def lockstep(
         if between is not None:
             await between(t)
         await (sides.get(BOTH) or sides[bank(event["account_id"])]).handle(event)
+        if event["event_id"] == until:
+            return
     for side in sides.values():
         await side.tick(None)
 
