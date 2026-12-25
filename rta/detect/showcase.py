@@ -370,12 +370,16 @@ class Run:
         run's own writes and what Meko extracted from the logged turns by then."""
         counts: dict[str, int | None] = dict.fromkeys(self.kind.packs)
         places = self.places or {pack: (self.datapacks, pack) for pack in self.kind.packs}
+        reached: dict[Any, list[str]] = {} if self.places else {self.datapacks: []}
+        for pack, (datapacks, _) in places.items():
+            reached.setdefault(datapacks, []).append(pack)
         with contextlib.suppress(MekoError):
-            for pack, (datapacks, which) in places.items():
+            for datapacks, packs in reached.items():
                 async with self.backend.open(
                     "rta-setup", self.run_id, datapacks, run_caps=self.allocation, pool=self.kind.name
                 ) as gateway:
-                    counts[pack] = await gateway.count_memories(which)
+                    for pack in packs:
+                        counts[pack] = await gateway.count_memories(places[pack][1])
         return counts
 
 

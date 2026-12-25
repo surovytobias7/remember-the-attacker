@@ -54,8 +54,8 @@ holds no device, payee, phone number, customer or event.
 
 No program of one bank gets the address of the other's own datapack. A [test](../tests/test_exchange_packs.py) looks at
 every call of the detectors, the review list and the person's decision. A signed pattern still shows the other bank an
-attack's steps, when they were confirmed, and whose detector says so. The [investigator](investigator.md) was asked its
-question before, when both banks used the same two datapacks.
+attack's steps, when they were confirmed, and whose detector says so. The [investigator's](investigator.md) two
+questions about the exchange still read a memory built as before, with both banks in the same two datapacks.
 
 ## The whole decision in Meko
 

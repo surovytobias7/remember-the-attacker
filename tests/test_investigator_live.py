@@ -18,17 +18,21 @@ import pytest
 from rta.cli import main
 from rta.commands.ask import _refusal, register
 from rta.config import MekoMode, Settings
+from rta.detect import exchange_story as story
 from rta.detect import live as frame
 from rta.detect import replication, showcase
 from rta.detect.claude_cli import CliReply
+from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, replay
+from rta.detect.exchange_world import PACKS, PATTERNS, A, B, wrong_confirmation
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveRunRefused
+from rta.detect.second import read
 from rta.detect.showcase import ShowcaseOptions, guarded
 from rta.detect.tuning import VirtualClock
 from rta.freeze import load_record
 from rta.investigate import agent, live, session, two_banks
-from rta.investigate.lookups import AGENT, LISTING, READS, TOOLS, Desk
-from rta.memory import MekoError
+from rta.investigate.lookups import AGENT, LISTING, READS, TOOLS, Desk, ReadOnly
+from rta.memory import MekoError, MemoryGateway
 from rta.memory.errors import QuotaExhausted
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.ui import investigator as I
@@ -120,6 +124,25 @@ def test_the_live_run_s_own_path_over_http_only_reads(built, frozen, tmp_path):
     packs = (str(FAKE_DATAPACKS.signals), str(FAKE_DATAPACKS.patterns))
     assert not any(private in text for private in (KEY, *packs))
     assert NOT_OPENED not in {args.get("datapack_id") for _, args in meko.store.calls}
+
+
+def test_in_a_live_run_s_layout_it_needs_only_bank_b_s_own_datapack_and_the_shared_one(built, tmp_path):
+    """The other tests here read the memory of the recorded session, in the old layout. A live run makes a
+    datapack for each bank, and the most that a session can look up is all found without bank A's."""
+    world = read(story.KIND, story.SEED)
+    wrong = wrong_confirmation(world, asyncio.run(replay(world, EXCHANGE)).sides)
+    done = asyncio.run(replay(world, WITHDRAWN, wrong, whole=True))
+    packs = {"bank-a": str(PACKS[A].signals), "bank-b": str(PACKS[B].signals), "patterns": PATTERNS}
+    source = live.source_of(folder(tmp_path, built, datapacks=packs, public_keys=dict(done.public)))
+    reader = ReadOnly(done.store, reads=READS | LISTING)
+    gateway = MemoryGateway(reader, source.datapacks, agent_id=AGENT, run_id="x")
+    since = len(done.store.calls)
+    lookups = asyncio.run(live._the_most(Desk(source.memory("fake", gateway), "x"), source.event_id))
+    assert {args["datapack_id"] for _, args in done.store.calls[since:]} == {packs["bank-b"], PATTERNS}
+    assert {one["tool"] for one in lookups} == set(TOOLS)
+    assert live._missing(None, source, lookups, ()) == []
+    # Bank A's lesson is there, as the turn of bank B's own decision names it.
+    assert LESSON in json.dumps(lookups[0])
 
 
 def test_the_gateway_of_the_session_cannot_write(built, frozen, tmp_path):

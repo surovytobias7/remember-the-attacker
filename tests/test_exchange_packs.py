@@ -173,6 +173,7 @@ def test_the_old_layout_can_still_be_replayed_and_gives_the_story_the_same_actio
 
 
 def test_the_demo_and_the_page_say_what_is_where() -> None:
+    """Only the words, so that nobody changes them alone. That it is so is in the tests above."""
     (own_a, kept_a), (both, shared), (own_b, kept_b) = two_banks.KEEPS
     assert (own_a, both, own_b) == ("Bank A keeps for itself", "Both share", "Bank B keeps for itself")
     assert kept_a == kept_b == "its signals, decisions and case files, and what its analyst decided"

@@ -184,7 +184,7 @@ def opening() -> str:
 
 
 _OWN = "its signals, decisions and case files, and what its analyst decided"
-KEEPS = (  # what lies where in Meko, for the first screen; tests/test_exchange_packs.py checks that it is so
+KEEPS = (  # what lies where in Meko, for the first screen; tests/test_exchange_packs.py shows it on a replay
     ("Bank A keeps for itself", _OWN),
     ("Both share", "only signed patterns of confirmed attacks, and signed withdrawals"),
     ("Bank B keeps for itself", _OWN),

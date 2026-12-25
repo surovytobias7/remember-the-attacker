@@ -77,7 +77,7 @@ report](docs/shadow.md) for a simulated bank. No real one has used it yet.
 
 ## How it works
 
-![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko; an investigator reads them](docs/images/architecture.svg)
+![Two banks, each with four agents, a decider and an analyst. On Meko each keeps its signals and decisions in a datapack of its own, and both share one that holds only signed patterns and withdrawals. An investigator can only read](docs/images/architecture.svg)
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The sharing in the picture is opt-in; our study
