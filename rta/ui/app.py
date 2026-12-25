@@ -364,9 +364,9 @@ PATTERNS_HELP = "Each confirmed wave-1 campaign becomes one pattern in shared me
 def header(
     demo: D.Demo, show: D.Showcase | None, wi: W.WhatIf | None = None, taught: W.WhatIf | None = None
 ) -> None:
-    """The title and, always in sight above the tabs, what the page is. It stays short, so that the first
-    tab's attack and its chart need no scrolling. The lesson's one button (``rta.ui.lesson``) is here in
-    each of its three states."""
+    """The title and, always in sight above the tabs, what the page is. It stays short, so that the
+    result and the chart of the one-attack tab need no scrolling. The lesson's one button
+    (``rta.ui.lesson``) is here in each of its three states."""
     title, button = st.columns([3, 1], vertical_alignment="center")
     title.title("Remember the Attacker")
     st.markdown(G.OPENING)
@@ -1037,7 +1037,7 @@ def main() -> None:
         with st.spinner(f"Replaying world {seed} without {', '.join(without)} (rules agents, FakeMeko)…"):
             result = replay(seed, without, demo)
         if withheld:
-            wi, demo = result, result.demo  # every tab but two shows the what-if replay
+            wi, demo = result, result.demo  # tabs 3 to 7 show the what-if replay
         else:
             taught = result  # what it was like without them, to say what they changed
     header(demo, show, wi, taught)

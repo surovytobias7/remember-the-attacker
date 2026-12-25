@@ -1,5 +1,5 @@
-"""The first thing the demo shows: what happened to one attack with and without memory, in one line
-each, and one sentence on why.
+"""The top of the tab "One attack, step by step": what happened to one attack with and without memory, in
+one line each, and one sentence on why.
 
 Pure Python like ``rta.ui.data``: no Streamlit or Plotly import. The lines work for every campaign the
 viewer can pick, not only for the one the demo chose. They are the evaluator's view: which events are

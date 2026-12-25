@@ -1,4 +1,4 @@
-"""The first thing the demo shows: one attack's result with and without memory, and why
+"""The top of the tab "One attack, step by step": the result with and without memory, and why
 (``rta.ui.verdict``), on development worlds 105 and 100 (rules agents, FakeMeko).
 
 The app tests check what is in sight before any scrolling: the result and the chart come before every

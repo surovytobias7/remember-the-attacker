@@ -194,7 +194,7 @@ processes. It is one chosen example, and a fold says how it was chosen and what 
 
 ## What it shows
 
-The header is short, so that the default attack's result and its whole chart are in sight without
+The header is short, so that in the tab with one attack the default attack's result and its whole chart are in sight without
 scrolling in a browser window with room for 1280 x 720 pixels of page. It says what the project is in one
 sentence, with the words that the memory is built for Meko and that a stand-in answers here, and what the
 page is in a second: one chosen example and not a result, a synthetic bank, the same detector run twice with rules agents on
@@ -518,8 +518,8 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   story's fourth box, pure Python, in the arm's view only.
   [`rta/ui/gaps_app.py`](../rta/ui/gaps_app.py) lays it out. Tested in
   [`tests/test_ui_gaps.py`](../tests/test_ui_gaps.py), with held-out inputs scrambled.
-- [`rta/ui/verdict.py`](../rta/ui/verdict.py): the first thing the demo shows, one attack's result per
-  run and the sentence on why, pure Python like `data.py`. Tested in
+- [`rta/ui/verdict.py`](../rta/ui/verdict.py): the top of the tab with one attack, its result per run
+  and the sentence on why, pure Python like `data.py`. Tested in
   [`tests/test_ui_verdict.py`](../tests/test_ui_verdict.py) on worlds 105 and 100, with the order of its
   tab and a check that no internal name is on it or above it.
 - [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
