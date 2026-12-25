@@ -8,13 +8,14 @@
 3. [How we use Meko](meko-usage.md): every part, whether the detector or a script used it, and the proof.
 4. [Results of the study](results.md): planned in advance, with what did not work.
 
-[The longer story](submission.md) puts them together. The [demo guide](ui.md) explains each screen.
+For more decisions, step by step, there are [five on FakeMeko](walkthroughs-reported.md).
+[The longer story](submission.md) puts it all together. The [demo guide](ui.md) explains each screen.
 
 The other pages are the record behind these: they are there to be looked up, not to be read through.
 
 | You want to know | Page |
 |---|---|
-| how a detector decides | [detection](detection.md), [the Claude agents](model-mode.md), [five more decisions](walkthroughs-reported.md) |
+| how a detector decides | [detection](detection.md), [the Claude agents](model-mode.md) |
 | what is safe to share | [signed patterns](shared-memory.md), [exact identifiers in PostgreSQL](shared-identifiers.md), [poisoned memories](poisoning.md) |
 | what a second detector gains | [with Claude agents](second-detector-model.md), [with fixed rules](second-detector.md), [on live Meko](live-second-detector.md) |
 | how an analyst can ask why | [the investigator](investigator.md) |
