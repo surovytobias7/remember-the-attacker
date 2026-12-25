@@ -213,9 +213,9 @@ mistake changed what a case came to, 6 of 17 cases, 4 of them of genuine custome
 was to release a customer and ask for one more proof: two were genuine, one really was under attack, and no analyst had
 confirmed it ([how, and what it cannot say](exchange.md#the-review-list)).
 
-**A person decides.** `rta exchange --review --decide release` keeps the decision in Meko, signed with the bank's key,
-and prints the case's whole life: who taught the detector, whom it blocked, who withdrew the lesson, who decided what. It
-changes no detector, and [no bank system carries it out here](exchange.md#a-person-decides).
+**A person decides.** `rta exchange --review --decide release` keeps the decision in Meko (here FakeMeko), signed with
+the bank's key, and prints the case's whole life: who taught the detector, whom it blocked, who withdrew the lesson, who
+decided what. It changes no detector, and [no bank system carries it out here](exchange.md#a-person-decides).
 
 The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
 PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and both together
@@ -226,11 +226,15 @@ PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and bo
 chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
 cannot write. Code checks that every id in the answer came back in a lookup, which shows where a statement comes from,
 not that it is true. Asked once about a block at one of the two banks, it named the other bank as the teacher, and
-added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not. Asked once
-which cases a withdrawn lesson had touched, it named the same two as code's own list, with the advice that the list gave
-then. One of them was a real attack, which neither said, and [a side
-remark](investigator.md#a-question-about-several-cases) was wrong. It has answered five questions on FakeMeko, which
-measures no accuracy, and it has not run on live Meko.
+added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not.
+
+Asked once, as Bank B, which of that bank's cases a withdrawn lesson had touched, it listed the decisions in which the
+pattern counted, opened two and advised to lower both blocks to a hold, as code's list did then. One was a real attack,
+which neither said; code's list now keeps that block. Code's list also names three cases for a pattern built on the
+withdrawn one, and the agent did not. [It said](investigator.md#a-question-about-several-cases) that there was nothing
+to undo in the other turns, but it had seen only a few of them. Both questions about the two banks were asked before
+each bank had a datapack of its own. The investigator has answered five questions on FakeMeko, which measures no
+accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 

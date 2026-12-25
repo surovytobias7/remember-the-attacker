@@ -339,12 +339,36 @@ def test_what_the_investigator_said_of_several_cases():
         "open_decision",
     ]
     named = {case["case"]: case["advice"] for case in session["answer"]["cases"]}
-    assert named == {case["case"]: case["advice"] for case in session["code_list"]["cases"]}
-    assert len(named) == 2
-    assert "it searched, opened two decisions and named the same two cases as code's own list." in README
-    assert "it named the same two as code's own list, with the advice that the list gave then." in SUBMISSION
+    code = session["code_list"]
+    assert named == {case["case"]: case["advice"] for case in code["cases"]}
+    assert list(named.values()) == ["lower_to_hold", "lower_to_hold"]
+    assert not {case["case"] for case in code["indirect"]} & set(named)
+    assert len(code["indirect"]) == 3
+    assert "Code's list also names three cases for a pattern built on the withdrawn one" in SUBMISSION
+    # The other turns that name the pattern: the agent saw six, and said this of all of them.
+    other_turns = session["answer"]["claims"][1]
+    assert other_turns["text"].startswith("In every other turn that names it, the pattern did not count.")
+    assert other_turns["text"].endswith("so there is nothing to undo there.")
+    assert len(other_turns["ids"]) == 6
+    assert (
+        "a withdrawn lesson had touched, it advised to lower two blocks to a hold, as code's list did then."
+    ) in README
+    assert (
+        "a withdrawn lesson had touched, it listed the decisions in which the pattern counted, opened two "
+        "and advised to lower both blocks to a hold, as code's list did then."
+    ) in SUBMISSION
+    nothing_to_undo = "there was nothing to undo in the other turns, but it had seen only a few of them."
+    assert nothing_to_undo in SUBMISSION
     for page in (README, SUBMISSION):
-        assert "was a real attack, which neither said, and [a side remark](" in page
+        assert "One was a real attack, which neither said; code's list now keeps that block." in page
+    # Since then code's list also looks at what the bank's own analyst confirmed. C0086 is that attack.
+    (world,) = (w for w in result("exchange-review.json")["kinds"]["normal"]["worlds"] if w["seed"] == 101)
+    (attack,) = (case for case in world["cases"] if case["customer"] == "C0086")
+    assert not attack["genuine"]
+    assert (attack["by_actions"], attack["advice"]) == (
+        "lower to a hold",
+        "keep: your analyst has confirmed this attack",
+    )
 
 
 def test_whom_a_withdrawn_mistake_touched():
