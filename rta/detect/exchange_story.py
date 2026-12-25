@@ -190,15 +190,14 @@ def run() -> tuple[Story, dict[str, int]]:
     return story, done.processes
 
 
-def run_whole() -> tuple[Story, dict[str, int], Stored]:
-    """The same with complete decision turns, and the decision of point 3 as it was read back from Meko."""
+def run_whole() -> tuple[Story, dict[str, int], Stored | None]:
+    """The same with complete decision turns, and the decision of point 3 as it was read back from Meko, or
+    None if Meko holds no complete turn of it."""
 
-    async def go() -> tuple[Story, dict[str, int], Stored]:
+    async def go() -> tuple[Story, dict[str, int], Stored | None]:
         story, done = await _run(whole=True)
         reader = MemoryGateway(done.store, FAKE_DATAPACKS, agent_id="rta-reader", run_id="reader")
         found = await stored(reader, RUNS[story.learner], story.stopped.decision["event_id"])
-        if found is None:
-            raise RuntimeError("Meko holds no turn of the example's decision")  # pragma: no cover
         return story, done.processes, found
 
     return asyncio.run(go())
@@ -302,12 +301,14 @@ def lines(story: Story) -> list[str]:
     return told
 
 
-def kept_lines(kept: Stored) -> list[str]:
+def kept_lines(kept: Stored | None) -> list[str]:
     """The decision of point 3 as Meko holds it: the turn's own text, and whether its case file is the one
     that the turn names."""
+    if kept is None:
+        return ["Meko holds no complete turn of the decision of point 3."]
     named = kept.decision["case_file"]["sha256"] if kept.decision["case_file"] else None
     if named is None or kept.case_file is None:
-        file = "Its case file is missing."
+        file = "Its case file is missing in Meko."
     elif sha256(kept.case_file).hexdigest() == named:
         file = f"Its case file, also read back from Meko, has the sha256 that the turn names: {named}."
     else:

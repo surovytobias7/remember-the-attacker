@@ -19,6 +19,7 @@ beside the one of the complete turn.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -27,6 +28,7 @@ from rta.detect import decision_record
 from rta.detect.decision_record import RECORD, DecisionRecords, NotADecision, _fields, _mapping, _row
 from rta.detect.exchange import NOT_SEEN, REASONS, UNKNOWN_SIGNER, VALID, WITHDRAWN, Exchange, Ref
 from rta.detect.meko_trace import MekoTrace, open_trace
+from rta.memory.errors import MekoError
 from rta.memory.reads import case_file_bytes, list_conversations, read_turns
 
 if TYPE_CHECKING:
@@ -226,13 +228,15 @@ class _Decider:
 
     gateway: MemoryGateway
     said: dict[str, Any] | None = None  # of the update whose turn comes next
+    named: bool = False  # whether the last turn says it: a turn that is not complete does not
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.gateway, name)
 
     async def log_turn(self, turn_input: str, output: str, **more: Any) -> str | None:
         said, metadata = self.said, more.get("metadata") or {}
-        if said is not None and metadata.get("record") == RECORD:
+        self.named = said is not None and metadata.get("record") == RECORD
+        if self.named and said is not None:
             more["metadata"] = {**metadata, **encode(said)}
             output = whole_text(output, said)
         return await self.gateway.log_turn(turn_input, output, **more)
@@ -272,8 +276,11 @@ class ExchangeRecords(DecisionRecords):
         async def log(*args: Any, **keywords: Any) -> str | None:
             try:
                 return await log_turn(*args, **keywords)
-            finally:  # the trace says what the turn says
-                self.lines[args[1]["event_id"]]["exchange"] = said
+            finally:
+                if self._naming.named:  # the trace says what the turn says
+                    self.lines[args[1]["event_id"]]["exchange"] = said
+                else:
+                    self.unsaid += 1
 
         return memories, log
 
@@ -302,7 +309,7 @@ class Stored:
     text: str
     decision: Mapping[str, Any]
     exchange: Mapping[str, Any] | None
-    case_file: bytes | None
+    case_file: bytes | None  # None if it was not stored or could not be read
 
 
 async def stored(gateway: MemoryGateway, run_id: str, event_id: str) -> Stored | None:
@@ -315,9 +322,8 @@ async def stored(gateway: MemoryGateway, run_id: str, event_id: str) -> Stored |
             except NotADecision:
                 continue
             if (decision["run_id"], decision["event_id"]) == (run_id, event_id):
-                file = decision["case_file"]
-                return Stored(
-                    str(message["output"]), decision, read_part(message),
-                    await case_file_bytes(gateway, file["sha256"]) if file else None,
-                )  # fmt: skip
+                file, data = decision["case_file"], None
+                with contextlib.suppress(MekoError):
+                    data = await case_file_bytes(gateway, file["sha256"]) if file else None
+                return Stored(str(message["output"]), decision, read_part(message), data)
     return None

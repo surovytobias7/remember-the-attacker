@@ -280,6 +280,36 @@ def test_a_part_that_cannot_be_made_costs_no_decision_and_no_turn(
     assert all(read_turn(m) for m in turns(found).values())
 
 
+def test_a_turn_that_is_not_complete_names_no_signer_and_the_trace_says_none(
+    world: World, wrong: Wrong, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: Any) -> Any:
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(decision_record, "fit", broken)
+    found = asyncio.run(replay_whole(world, wrong, FakeMeko()))
+    for side in found.sides.values():
+        result = side.result()
+        assert result.stats["decision_records"]["turns_without_the_signers"] == len(result.traces)
+        assert not any("exchange" in t["decision_record"] for t in result.traces)
+    assert not any("rta-exchange/1" in str(m) for m in found.store.messages.values())
+
+
+def test_a_case_file_that_meko_did_not_take_is_said_and_the_story_is_told(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(*_args: Any) -> Any:
+        raise MekoError("artifact_put", "internal error")
+
+    monkeypatch.setattr(FakeMeko, "_artifact_put", refuse)
+    assert main(["exchange", "--complete-turns"]) == 0
+    said = capsys.readouterr().out
+    assert "5. What the trace of the attack in point 3 says" in said
+    assert "BLOCK case-0016" in said
+    assert "Its case file is missing in Meko." in said
+    assert story.kept_lines(None) == ["Meko holds no complete turn of the decision of point 3."]
+
+
 # ----- the form and the length --------------------------------------------------------------------
 
 

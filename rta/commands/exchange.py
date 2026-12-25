@@ -58,18 +58,17 @@ def _exchange(args: argparse.Namespace) -> int:
     from rta.detect import exchange_story as story
 
     print(f"world {story.SEED}, no reuse; two banks, two detectors, a process for each", flush=True)
-    kept = None
+    more: list[str] = []
     if args.complete_turns:
         told, processes, kept = story.run_whole()
+        more = ["", *story.kept_lines(kept)]
     else:
         told, processes = story.run()
     print(
         "the two processes: " + ", ".join(f"{story.BANKS[name]} {pid}" for name, pid in processes.items())
         + ". They share only Meko (here FakeMeko, over a local pipe).\n"
     )  # fmt: skip
-    print("\n".join(story.lines(told)))
-    if kept is not None:
-        print("\n" + "\n".join(story.kept_lines(kept)))
+    print("\n".join([*story.lines(told), *more]))
     print("\nOne chosen development world, with rules agents. What it brings on all: docs/exchange.md")
     return 0
 
