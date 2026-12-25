@@ -101,7 +101,9 @@ December 2026 the whole story went over that server three times, started by hand
 same two datapacks, without the 14-second waits and with them, in 23 minutes; and once in today's layout, without them.
 All three were complete, with the calls and the block of their dry run.
 
-**The runbook.** It needs the owner's yes.
+**The runbook.** The owner said yes to one run on 25 December 2026. `--check` refused it that day: our own monthly cap
+left 15 context searches for December, and the run reserves 144. It can start in January, after the [live
+replication](live-january.md).
 
 1. The dry run on FakeMeko. It prints the most calls of each quota bucket, and whether January holds them beside the
    live replication:

@@ -422,7 +422,8 @@ uv run --extra ui rta demo --seed 105         # opens http://127.0.0.1:8501; sto
 The first `uv` command downloads the packages and, if it is missing, Python 3.13.
 
 The walkthrough command writes three decision traces to `data/generated/walkthroughs/`; the first is the
-decision above. The [demo](ui.md) shows waves 1 and 2 of one development world. The demo video follows
+decision above. The [demo](ui.md) shows waves 1 and 2 of one development world; two of its tabs also open
+[in the browser](https://surovytobias7.github.io/remember-the-attacker/demo/). The demo video follows
 [`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
 Meko, AMP or model.
 

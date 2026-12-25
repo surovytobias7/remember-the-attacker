@@ -394,8 +394,8 @@ def test_whom_a_withdrawn_mistake_touched():
     assert len({seed for seed, _ in release}) == len(release) == 3  # one customer in each of three worlds
     assert sorted(genuine for _, genuine in release) == [False, True, True]
     assert (
-        f"in {worlds} months it was to release three customers, with one more proof, and one of them really "
-        "was under attack."
+        f"in the {worlds} months we developed on, it was to release three customers, with one more proof, "
+        "and one of them really was under attack."
     ) in README
     assert (
         "In three of these worlds the advice was to release a customer and ask for one more proof: two were "
