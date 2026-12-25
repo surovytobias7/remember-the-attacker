@@ -10,17 +10,21 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any
 
 from rta.detect.exchange import WITHDRAWN
 from rta.detect.exchange_count import ALONE, EXCHANGE, WRONG, replay
-from rta.detect.exchange_process import together
-from rta.detect.exchange_world import A, B, Wrong, bank, genuine, in_order, wrong_confirmation
+from rta.detect.exchange_process import Together, together
+from rta.detect.exchange_record import Stored, stored
+from rta.detect.exchange_world import RUNS, A, B, Wrong, bank, genuine, in_order, wrong_confirmation
 from rta.detect.features import epoch
 from rta.detect.noreuse import CUTOFF, World
 from rta.detect.pipeline import RunResult
 from rta.detect.recall_report import evidence_at
 from rta.detect.second import read
+from rta.memory import MemoryGateway
+from rta.memory.factory import FAKE_DATAPACKS
 
 # The example of the count (docs/results/exchange.json; a test compares).
 KIND, SEED, CAMPAIGN = "no_reuse", 101, "W2-03"
@@ -182,10 +186,29 @@ async def _rows(world: World) -> tuple[Wrong, Decisions, Decisions]:
 
 def run() -> tuple[Story, dict[str, int]]:
     """The example, with each bank's detector in a process of its own, and the processes' ids."""
+    story, done = asyncio.run(_run(whole=False))
+    return story, done.processes
+
+
+def run_whole() -> tuple[Story, dict[str, int], Stored]:
+    """The same with complete decision turns, and the decision of point 3 as it was read back from Meko."""
+
+    async def go() -> tuple[Story, dict[str, int], Stored]:
+        story, done = await _run(whole=True)
+        reader = MemoryGateway(done.store, FAKE_DATAPACKS, agent_id="rta-reader", run_id="reader")
+        found = await stored(reader, RUNS[story.learner], story.stopped.decision["event_id"])
+        if found is None:
+            raise RuntimeError("Meko holds no turn of the example's decision")  # pragma: no cover
+        return story, done.processes, found
+
+    return asyncio.run(go())
+
+
+async def _run(*, whole: bool) -> tuple[Story, Together]:
     world = read(KIND, SEED)
-    wrong, alone, kept = asyncio.run(_rows(world))
-    done = asyncio.run(together(world, wrong))
-    return tell(world, done.results, done.planted, wrong, alone, kept), done.processes
+    wrong, alone, kept = await _rows(world)
+    done = await together(world, wrong, whole=whole)
+    return tell(world, done.results, done.planted, wrong, alone, kept), done
 
 
 # ----- the words ----------------------------------------------------------------------------------
@@ -277,3 +300,18 @@ def lines(story: Story) -> list[str]:
         f" reason {back['reason']}."
     )
     return told
+
+
+def kept_lines(kept: Stored) -> list[str]:
+    """The decision of point 3 as Meko holds it: the turn's own text, and whether its case file is the one
+    that the turn names."""
+    named = kept.decision["case_file"]["sha256"] if kept.decision["case_file"] else None
+    if named is None or kept.case_file is None:
+        file = "Its case file is missing."
+    elif sha256(kept.case_file).hexdigest() == named:
+        file = f"Its case file, also read back from Meko, has the sha256 that the turn names: {named}."
+    else:
+        file = "Its case file DOES NOT HAVE the sha256 that the turn names."
+    body = [f"   | {line}".rstrip() for line in kept.text.splitlines()]
+    head = "The decision of point 3, read back from Meko. A turn is not signed; the patterns are."
+    return [head, *body, file]

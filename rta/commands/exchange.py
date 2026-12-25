@@ -34,6 +34,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--count", action="store_true", help="count it on all development worlds, instead of one as a story"
     )
     exchange.add_argument(
+        "--complete-turns", action="store_true",
+        help="with the story: each detector also keeps its whole decisions in Meko, with who taught it, and"
+        " the one of point 3 is read back from there",
+    )  # fmt: skip
+    exchange.add_argument(
         "--processes", type=int, default=None, metavar="N",
         help="with --count: how many worlds to replay at once (default: one per processor core, at most 4)",
     )  # fmt: skip
@@ -46,16 +51,25 @@ def register(commands: argparse._SubParsersAction) -> None:
 
 def _exchange(args: argparse.Namespace) -> int:
     if args.count:
+        if args.complete_turns:
+            print("--complete-turns goes with the story, not with --count")
+            return 2
         return _count(args)
     from rta.detect import exchange_story as story
 
     print(f"world {story.SEED}, no reuse; two banks, two detectors, a process for each", flush=True)
-    told, processes = story.run()
+    kept = None
+    if args.complete_turns:
+        told, processes, kept = story.run_whole()
+    else:
+        told, processes = story.run()
     print(
         "the two processes: " + ", ".join(f"{story.BANKS[name]} {pid}" for name, pid in processes.items())
         + ". They share only Meko (here FakeMeko, over a local pipe).\n"
     )  # fmt: skip
     print("\n".join(story.lines(told)))
+    if kept is not None:
+        print("\n" + "\n".join(story.kept_lines(kept)))
     print("\nOne chosen development world, with rules agents. What it brings on all: docs/exchange.md")
     return 0
 

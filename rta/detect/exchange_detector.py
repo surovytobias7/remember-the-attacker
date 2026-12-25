@@ -44,6 +44,7 @@ from rta.detect.exchange import (
     Ref,
     identity,
 )
+from rta.detect.exchange_record import ExchangeRecords
 from rta.detect.features import CHANNELS, WINDOW_SECONDS, Features, Signal, epoch
 from rta.detect.feed import FeedItem
 from rta.detect.memory import MemoryMode, Pattern, SharedMemory
@@ -246,13 +247,20 @@ class ExchangePipeline(Pipeline):
         withdrawals: Sequence[Withdrawal] = (),
         **options: Any,
     ) -> None:
-        if options.get("records") is not None or options.get("ask") is not None:
-            raise ValueError("the exchange does not go together with complete decision turns or asking first")
+        records = options.get("records")
+        if records is not None and not isinstance(records, ExchangeRecords):  # they would name no signer
+            raise ValueError(
+                "the exchange needs complete decision turns of its own (rta.detect.exchange_record)"
+            )
+        if options.get("ask") is not None:
+            raise ValueError("the exchange does not go together with asking first")
         if memory.identifiers is not None:  # a withdrawal would not reach the shared identifiers
             raise ValueError("the exchange does not go together with the shared identifiers")
         super().__init__(accounts, agents, memory, feed, run_id=run_id, **options)
         self.withdrawals = sorted(withdrawals, key=lambda item: item.at)
         self.revisions: list[dict[str, Any]] = []  # the open cases that lost a pattern
+        if records is not None:
+            records.revisions = self.revisions
         self._windows: dict[str, list[Signal]] = {}  # case id -> what the agents last looked at
 
     async def run(self, events: list[Mapping[str, Any]]) -> RunResult:

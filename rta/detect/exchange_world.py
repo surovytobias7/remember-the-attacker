@@ -17,6 +17,7 @@ from typing import Any, Protocol
 from rta.detect.agents import make_agents
 from rta.detect.behaviour import verified
 from rta.detect.exchange_detector import ExchangeMemory, ExchangePipeline, Withdrawal, exchange_memory
+from rta.detect.exchange_record import open_whole
 from rta.detect.features import epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.noreuse import CUTOFF, World
@@ -57,6 +58,7 @@ class Plan:
     if_flagged: frozenset[str]  # the confirmations that are given only if the detector flagged an event
     withdrawals: tuple[Withdrawal, ...] = ()
     wrong: str | None = None  # the number of the wrong confirmation
+    whole: bool = False  # opt-in: complete decision turns and case files (rta.detect.exchange_record)
 
 
 def delay(world: World) -> int:
@@ -131,11 +133,11 @@ def gateways(transport: Transport, name: str) -> dict[str, MemoryGateway]:
 class Local:
     """A detector in this process."""
 
-    def __init__(self, what: Plan, memory: ExchangeMemory) -> None:
+    def __init__(self, what: Plan, memory: ExchangeMemory, **whole: Any) -> None:
         self.plan, self.memory = what, memory
         self.pipeline = BankPipeline(
             json.loads(json.dumps(what.accounts)), make_agents("rules"), memory, list(what.feed),
-            run_id=RUNS[what.name], withdrawals=what.withdrawals, cutoff=CUTOFF,
+            run_id=RUNS[what.name], withdrawals=what.withdrawals, cutoff=CUTOFF, **whole,
         )  # fmt: skip
         self.pipeline.if_flagged = what.if_flagged
 
@@ -158,7 +160,14 @@ class Local:
             ],
             "patterns": [exchange.explain(name) for name in self.memory.patterns],
         }
-        return RunResult(self.pipeline.decisions, self.pipeline.traces, stats)
+        records, trace = self.pipeline.records, self.pipeline.trace
+        if records is None or trace is None:
+            return RunResult(self.pipeline.decisions, self.pipeline.traces, stats)
+        stats["decision_records"] = records.summary()
+        stats["case_files"] = {
+            "made": len(trace.files), "stored": trace.stored, "failed": trace.failed,
+        }  # fmt: skip
+        return RunResult(self.pipeline.decisions, self.pipeline.traces, stats, case_files=trace.files)
 
 
 def trusted(names: Iterable[str], public: Mapping[str, str]) -> dict[str, str]:
@@ -233,7 +242,20 @@ def local(
 ) -> Local:
     """A detector in this process, on a transport of its own or on gateways that are already there."""
     opened = transport if isinstance(transport, Mapping) else gateways(transport, what.name)
+    if what.whole:
+        raise ValueError("a detector that keeps its whole decisions is opened with open_local")
     return Local(what, exchange_memory(opened, key, trust))
+
+
+async def open_local(
+    what: Plan, opened: Mapping[str, MemoryGateway], key: bytes, trust: Mapping[str, str]
+) -> Local:
+    """:func:`local`, and with ``what.whole`` the detector also keeps its whole decisions in Meko."""
+    if not what.whole:
+        return local(what, opened, key, trust)
+    memory = exchange_memory(opened, key, trust)
+    records, trace = await open_whole(memory)
+    return Local(what, memory, records=records, trace=trace)
 
 
 def ends(world: World) -> int:
