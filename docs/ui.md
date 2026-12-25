@@ -167,6 +167,35 @@ search. On world 100 that changes one of B's 1,040 decisions, and the tab says s
 
 ![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the counts with rule-based agents and what speaks against them](images/ui-second-detector.png)
 
+### Recorded on live Meko
+
+The switch at the top of the tab, **Recorded on live Meko**, shows what happened when detectors of this kind ran on
+[live Meko on 24 December 2026](live-second-detector.md#the-live-result). It is a recording: nothing runs, and nothing
+asks Meko. Three screens, each with one button that goes on:
+
+1. **The block.** Detector 2 blocks an attack with score 79, with two patterns that detector 1 had signed. An offline
+   replay without Meko gives 68, and a block needs 72. Beside it stands what Meko's own portal shows for this decision.
+   Press **Next: a forged pattern**.
+2. **The forgery.** We had planted an unsigned pattern with a genuine customer's steps. Meko returned it first, and
+   detector 3 rejected it: nobody signed it. Press **Next: an attack it missed**.
+3. **The miss.** Detector 2 stays one point under the cutoff. The case showed only 3 steps in 2 channels of the pattern
+   that Meko returned first. The block, with that pattern, came 5 minutes after the harm.
+
+Each screen has the customer's events, the risk by channel, the score and the action, and every pattern that Meko
+returned with its memory id, its search score and what our code made of it. A fold gives the decision's whole record,
+and another one the whole run and what speaks against it. The line under the title says what the recording is: fixed
+rules, a synthetic bank on one development world (100), not a result, and all detectors in one process, one after the
+other. The sidebar adds that it is the variant of that world whose attackers reuse no device, payee or phone number, so
+it is not the world 100 of the picker. What only the evaluator knows is marked as in the rest of the demo.
+
+The numbers are read from the two committed files of that run,
+[`three-decisions.json`](results/three-decisions.json) and [`second-live.json`](results/second-live.json). A
+[test](../tests/test_ui_live_run.py) compares every one with them, and with the page
+[Three decisions](three-decisions.md). The pictures are those of that page, cut at the torn edges that mark where lines
+are left out.
+
+![The recording on its first screen: detector 2 blocked an attack with score 79, the customer's five events with their times, and beside them Meko's own portal with the block and the two accepted patterns, signed, with their memory ids](images/ui-live-meko.png)
+
 ## Two banks
 
 The tab beside it goes one step further: [two banks teach each other](exchange.md). Each has a detector, an analyst
@@ -211,7 +240,8 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
 **More**.
 
 1. **Why Meko?** A second detector: detector A has stopped, and a new detector B has only what A wrote to
-   Meko: one attack without and with it, and a forged pattern that B rejects. It has
+   Meko: one attack without and with it, and a forged pattern that B rejects. A switch shows
+   [what was recorded on live Meko](#recorded-on-live-meko) instead. It has
    [a section of its own](#why-meko-a-second-detector).
 2. **Two banks.** Two detectors that share only Meko learn from each other, and take back what was wrong. It has
    [a section of its own](#two-banks).
@@ -541,6 +571,8 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - [`rta/ui/lesson.py`](../rta/ui/lesson.py): the lesson's one button and its lines: the words of the three states and
   the events that the viewer confirms, pure Python like `data.py`. Tested in
   [`tests/test_ui_lesson.py`](../tests/test_ui_lesson.py), with the whole way through the app.
+- [`rta/ui/live_run.py`](../rta/ui/live_run.py): the recording from live Meko in the same tab, pure Python;
+  [`rta/ui/live_run_app.py`](../rta/ui/live_run_app.py) lays it out.
 - [`rta/ui/two_detectors.py`](../rta/ui/two_detectors.py): the second detector's tab, pure Python: its
   replays, the two rules, the forgeries and the words.
   [`rta/ui/two_detectors_app.py`](../rta/ui/two_detectors_app.py) lays it out. Tested in
