@@ -255,8 +255,12 @@ def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
 ) -> None:
     def forged(message: dict[str, Any]) -> None:
         """A turn that adds up, and would keep the block: the pattern counts under another hash."""
+
+        def other(match: re.Match[str]) -> str:  # the keys are new in every run, so any digit may be there
+            return "sha256=" + ("1" if match[1] == "0" else "0")
+
         rows = message["metadata"]["signed_patterns"]
-        message["metadata"]["signed_patterns"] = [re.sub("sha256=.", "sha256=0", r) for r in rows]
+        message["metadata"]["signed_patterns"] = [re.sub("sha256=(.)", other, r) for r in rows]
 
     assert not [r for r in of(B, edited(held, BLOCKED, forged), own).rows if r.customer == "C0020"]
     one = row(of(B, edited(held, BLOCKED, forged, keep=True), own), "C0020")
