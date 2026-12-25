@@ -155,7 +155,7 @@ is computed or written. The replay itself runs on the whole event stream, and `d
 has a line for every event. With the opt-in playbook explanation (`playbooks=True`, used only by
 the demo), each `trace.jsonl` line also names the best-matching fraud-playbook section; it
 changes no decision ([`docs/playbooks.md`](playbooks.md)). With the opt-in Meko trace extras
-(`meko_trace=True`, also used only by the demo), each line also carries `case_file` and
+(`meko_trace=True`, used by the demo and the live showcase), each line also carries `case_file` and
 `token_records`, and `run_world` writes `case_files.jsonl` (next section). Two more opt-in extras of
 the demo each add one field and change no decision: `pattern_cards`, the cards of the confirmed
 patterns the update counted ([`docs/playbooks.md`](playbooks.md)), and `retrieval_gap`: for an update
@@ -167,7 +167,8 @@ what came back and why code rejected it ([`docs/retrieval-gaps.md`](retrieval-ga
 `replay_world(..., meko_trace=True)` and `run_world(..., meko_trace=True)` add two Meko features to
 the decision trace ([`rta/detect/meko_trace.py`](../rta/detect/meko_trace.py)). The default is off,
 and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the demo does
-([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md), which ran on live Meko on 24 December 2026.
+([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md), which ran on live Meko on 24 December 2026. The
+[exchange](exchange.md#the-whole-decision-in-meko) stores its own case files if it is asked to.
 
 - **A case file per decision turn.** At each case update, after the score, the action and the guard
   are set, the pipeline builds a case file: deterministic JSON with the run id, the case and event

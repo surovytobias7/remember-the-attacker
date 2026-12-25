@@ -93,6 +93,24 @@ pattern counts for the others.
 and who withdrew it, when and why. The decision turn on Meko holds the same for each pattern that counted. A pattern
 holds no device, payee, phone number, customer or event.
 
+## The whole decision in Meko
+
+Opt-in. Each detector then keeps its whole decision in Meko, [as the live
+showcase does](live-showcase.md#the-decision-turn): a complete decision turn and a case file. The turn also says who
+taught the detector:
+
+- for each pattern that counted: the signer and their public key, the hash of the signed content, and the parents;
+- each withdrawn pattern that a search brought back, and each withdrawal of one named here: by whom, when and why;
+- what the case lost when a pattern was withdrawn, with the score before and after.
+
+This tells the story and then prints the decision of its third point, read back from Meko:
+
+```sh
+uv run rta exchange --complete-turns
+```
+
+It changes no decision. A turn is not signed, so it is a note of what code saw. The proof is the pattern's signature.
+
 ## What is rejected
 
 | `rejected` in the trace | What it means |

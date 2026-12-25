@@ -579,7 +579,7 @@ def test_the_mode_refuses_what_does_not_know_a_withdrawal(world: World) -> None:
     ):
         with pytest.raises(ValueError, match=r"do not go together|need memory 'patterns'"):
             attach()
-    with pytest.raises(ValueError, match="does not go together with complete decision turns or asking first"):
+    with pytest.raises(ValueError, match="does not go together with asking first"):
         ExchangePipeline(world.accounts, make_agents("rules"), memory, [], run_id="r", ask=AskFirst())
     with pytest.raises(ValueError, match="needs a run id"):
         exchange_memory(

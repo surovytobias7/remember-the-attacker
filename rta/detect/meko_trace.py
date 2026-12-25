@@ -2,7 +2,7 @@
 
 Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo and the
 live showcase turn it on (``replay_world(..., meko_trace=True)``; docs/detection.md, "Case files and
-token usage"). It
+token usage"), and so does the exchange if it is asked to (``rta.detect.exchange_record``). It
 runs after the score, the action and the guard are set, and nothing reads it back, so it changes no
 decision, memory read or write, or turn count.
 
