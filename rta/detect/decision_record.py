@@ -8,6 +8,9 @@ the score, every recalled memory with what code decided about it and why, the pl
 file's reference, and what an analyst should look at. It is written after the score, the action and the guard
 are set, and nothing reads it back into a run.
 
+The exchange, if it is asked to, logs such a turn too, and adds who taught the detector
+(``rta.detect.exchange_record``).
+
 **Where it is.** ``input`` and ``reasoning`` stay exactly as in an arm's turn: Meko extracts memories from a
 turn's input, so what it can extract stays the same. ``output`` is the decision as text for a person,
 ``plan`` what the analyst should look at, and ``metadata`` the same decision for a program.
