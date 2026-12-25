@@ -123,8 +123,8 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
     Meko but without the signed patterns 1. A pattern planted without a signature came back in 5 of 5 searches and was
     rejected each time.
   - [The live showcase](live-showcase.md#the-live-result): 233 decision turns with their case files, six playbooks and
-    three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Of the 88 searches behind its
-    retrieval gaps, 55 were not found in Meko's search log.
+    three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Meko logged all 88 searches
+    behind its retrieval gaps, but the run looked too early to find them.
   - [A library of 60 patterns](pattern-library.md#the-live-result), in two runs. In the first, for 110 of 224 case updates the three patterns
     returned held one that code accepts. On FakeMeko it was 219, and three at random would do it for 171.
     A [second run](library-ranking.md#the-live-result-with-one-more-word) had one more word in each question, an opt-in
