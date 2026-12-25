@@ -5,7 +5,7 @@ question chooses what to look up in the detectors' shared memory, and answers wi
 runs every lookup and checks the answer. The agent changes no score and stores no memory. It ran on FakeMeko,
 our stand-in, not [live Meko](#on-live-meko).
 
-## Three questions, asked once each
+## The first three questions, asked once each
 
 In development world 105, [two detectors share only the memory](second-detector.md). The first stores three
 confirmed attacks as signed patterns. A stranger plants a fourth, unsigned. The second decides everything

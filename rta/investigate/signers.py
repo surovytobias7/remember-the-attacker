@@ -42,7 +42,7 @@ from rta.detect.shared_patterns import (
     TOO_FEW_STEPS,
     UNSIGNED,
 )
-from rta.memory import BudgetExceeded, MekoError, MemoryGateway, MemoryHit
+from rta.memory import MekoError, MemoryGateway, MemoryHit
 
 READER = "investigator"  # the name of its own key, which signs nothing
 MOST = 12  # patterns of one turn that code says something about
@@ -180,18 +180,15 @@ class Signers:
         that an answer may give for it: the names that every reader understands. Any agent of the account can
         log a turn, so one that is not in our form gets fixed words and takes no other turn with it."""
         try:
-            return await self._turn(gateway, decision)
-        except (MekoError, BudgetExceeded):
-            raise
+            words, ids = self._named(decision["exchange"])
+            accepted = {m.get("pattern_id"): m["memory_id"] for m in decision["memories"] if m["accepted"]}
+            counted = [p["pattern_id"] for p in decision["exchange"]["patterns"] if p["counted"]]
+            named = [accepted[name] for name in counted if name in accepted][:MOST_READ]
+            memories = [name if _MEMORY.fullmatch(name) else None for name in named]
         except Exception:  # its fields may hold anything
             return " What it says of its signers is not in our form, so code compared none of it.", []
-
-    async def _turn(self, gateway: MemoryGateway, decision: Mapping[str, Any]) -> tuple[str, list[str]]:
-        words, ids = self._named(decision["exchange"])
-        accepted = {m.get("pattern_id"): m["memory_id"] for m in decision["memories"] if m["accepted"]}
-        counted = [p["pattern_id"] for p in decision["exchange"]["patterns"] if p["counted"]]
-        for memory_id in [accepted[name] for name in counted if name in accepted][:MOST_READ]:
-            if not _MEMORY.fullmatch(memory_id):  # a stranger's turn may hold any words
+        for memory_id in memories:
+            if memory_id is None:  # a stranger's turn may hold any words
                 words += " A memory that counted has no id of Meko's form."
                 continue
             found = await self._memory(gateway, memory_id)
@@ -236,7 +233,8 @@ class Signers:
             if by == "unknown":
                 state = "the turn names a signer whose key is none of the banks' keys"
             elif by != row.get("signed_by"):
-                state = f"the turn names another signer, but the key is that of {by}"
+                other = "no" if row.get("signed_by") is None else "another"
+                state = f"the turn names {other} signer, but the key is that of {by}"
             elif ref in self.exchange.withdrawn:
                 state = _withdrawn(self.exchange.withdrawn[ref])
             elif self.exchange.unread:
