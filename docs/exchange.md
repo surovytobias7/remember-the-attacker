@@ -122,6 +122,13 @@ pattern and the withdrawal show up in a listing and in a search.
 After each write, also the other bank's, a detector waits 14 seconds before it reads, as in every live run of the
 project. If the listing is still late, the withdrawn pattern counts until a listing holds the withdrawal.
 
+**What was run before.** Tests run the story on a FakeMeko that is slow, lists late, has no quota left or fails in the
+middle, and they end the detectors' processes. There the detectors reach FakeMeko through the parent process. [Another
+test](../tests/test_exchange_local.py) takes the live run's own path up to an early event: live settings, and each
+bank's process with connections of its own over HTTP, to an MCP server on the same machine with FakeMeko in it.
+**Never run:** any of this against Meko itself. How Meko ranks these memories, how late it lists them and how it answers
+two banks' processes is not known.
+
 **The runbook.** It needs the owner's yes.
 
 1. The dry run on FakeMeko. It prints the most calls of each quota bucket, and whether January holds them beside the
