@@ -8,8 +8,8 @@
   decisions concerned, the withdrawn pattern by its hash, the advice, the decision, a fixed reason word and the time. No
   customer and no identifier.
 - **What stays.** Everything a detector decides: a test logs the decision while both detectors go on and compares every
-  decision. Nothing that runs a detector imports it, so the live run's calls and caps are as before. The count of the
-  review list and all published numbers are unchanged.
+  decision. Neither the live run, the count, the review list nor an arm imports it, so the live run's calls and caps are
+  as before. All published numbers are unchanged.
 - **How the case is chosen.** The first genuine customer on the lists for whom the rule advises a change. That is the
   evaluator's view, used only to choose the example, and the page and the screen say so.
 

@@ -16,13 +16,13 @@ Carrying a decision out is the work of the bank's own case system, which is not 
 bank's key signed exactly this content for this datapack, the pattern was withdrawn, and the case and its
 decisions are in the bank's own case list. Of two on one case the later one counts. Every other turn that says
 it is such a decision is named with the reason and does not count, except another bank's own on its own cases,
-which is that bank's to read and is passed over.
+which is that bank's to read and is passed over. Of two turns with the same statement the first one read
+stands for it: nobody can say which is the copy, and what was decided is the same.
 """
 
 from __future__ import annotations
 
-import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -72,6 +72,7 @@ DECISIONS = {
 ADVICE = {R.RELEASE: RELEASE, R.PROOF: PROOF, R.LOWER: HOLD, R.KEEP: KEEP, R.LOOK: LOOK}
 
 # Why, in a fixed word, because free text could name a customer. The word follows from the other two.
+STRICTER = (RELEASE, PROOF, HOLD, LOOK, KEEP)  # each stricter than the one before
 ADVISED, HARMLESS, ENOUGH = "as_advised", "other_signs_harmless", "other_signs_enough"
 REASONS = {
     ADVISED: "as the list advised",
@@ -95,7 +96,6 @@ WHY_NOT = {
     TWO: "the bank signed two different decisions on this case for the same time",
 }
 
-_ISO = re.compile(r"20\d\d-(?:0[1-9]|1[0-2])-\d\dT\d\d:\d\d:\d\dZ", re.ASCII)
 _FIELDS = {"advice", "at", "case_id", "datapack", "decision", "events", "pattern", "reason", "run", "signer"}
 
 
@@ -103,7 +103,7 @@ def reason_for(advice: str, decision: str) -> str:
     """Why a person decided so: as advised, or how they see the signs that the pattern has no part in."""
     if decision == advice:
         return ADVISED
-    return ENOUGH if decision == KEEP else HARMLESS
+    return ENOUGH if STRICTER.index(decision) > STRICTER.index(advice) else HARMLESS
 
 
 @dataclass(frozen=True)
@@ -284,29 +284,3 @@ def read(
         refused += [(one.turn, TWO) for one in latest if len(latest) > 1]
         refused += [(one.turn, REPLACED) for one in mine.values() if one.at != last]
     return Found(tuple(sorted(counted, key=lambda one: one.at)), tuple(refused))
-
-
-# ----- the whole life of a case -------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Taught:
-    """Who taught the detector the withdrawn pattern, as the turn of the decision says it."""
-
-    feed_id: str  # the analyst's confirmation
-    at: str
-
-
-def taught(turns: Sequence[Mapping[str, Any]], event_id: str, run: str, pattern: Ref) -> Taught | None:
-    """Whose confirmation the pattern came from, read from the turn of the decision ``event_id``, or None if
-    no turn says it."""
-    for message in turns:
-        turn = R._read(message)
-        if turn is None or (turn.event_id, turn.run) != (event_id, run) or not turn.counted:
-            continue
-        part = R.read_part(message) or {"patterns": ()}
-        for row in part["patterns"]:
-            feed_id, at = row.get("feed_id"), row.get("at")
-            if R._ref_of(row) == pattern and _form(_ID, feed_id) and _form(_ISO, at):
-                return Taught(str(feed_id), str(at))
-    return None

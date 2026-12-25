@@ -22,6 +22,7 @@ from typing import Any
 
 from rta.detect import exchange_decision as D
 from rta.detect import second as S
+from rta.detect.exchange import Known, _iso
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
 from rta.detect.exchange_review import KEEP as KEPT
 from rta.detect.exchange_review import LOOK, NOTHING, Row, case_list, read_meko, review
@@ -98,22 +99,22 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     [again] = [r for r in review(name, held, own, runs).rows if r.case_id == row.case_id]
     found = D.read(held.turns, exchange, held.withdrawn, own, runs)
     [decided] = [one for one in found.counted if one.case_id == row.case_id]
-    chain = _chain(name, again, decided, held.withdrawn[pattern],
-                   D.taught(held.turns, again.shown.event_id, RUNS[name], pattern))  # fmt: skip
+    chain = _chain(name, again, decided, held.withdrawn[pattern], exchange.known.get(pattern))
     return Finished(name, row.customer, decided, found.refused, chain)
 
 
 def _chain(
-    name: str, row: Row, one: D.Decided, why: Mapping[str, Any], lesson: D.Taught | None
+    name: str, row: Row, one: D.Decided, why: Mapping[str, Any], lesson: Known | None
 ) -> tuple[Link, ...]:
-    """Who taught the detector, whom it blocked, who took the lesson back, and who decided what now."""
+    """Who taught the detector, whom it blocked, who took the lesson back, and who decided what now.
+    ``lesson`` is the pattern as the bank's detector read it, with its signature checked."""
     then, teacher = row.shown.then, BANKS[why["by"]]
     what = (
         "decided about {}, as no turn says" if then is None else f"{DID[then.action]} at score {then.score}"
     )
     advised = D.DECISIONS.get(one.advice, "look again")
     beside = "as the list advised" if one.reason == D.ADVISED else f"the list advised: {advised}"
-    lesson_at = when(lesson.at) if lesson else "time not known"
+    lesson_at = when(_iso(lesson.at)) if lesson else "time not known"
     feed = (lesson.feed_id,) if lesson else ()
     digest = f"hash {one.pattern.sha256[:12]}"
     return (

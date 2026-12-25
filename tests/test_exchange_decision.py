@@ -141,7 +141,9 @@ def kept(done: Run, row: R.Row, decision: str) -> FakeMeko:
 @pytest.mark.parametrize(
     ("advice", "decision", "reason"),
     [(D.HOLD, D.HOLD, D.ADVISED), (D.HOLD, D.RELEASE, D.HARMLESS), (D.HOLD, D.KEEP, D.ENOUGH),
-     (D.KEEP, D.KEEP, D.ADVISED), (D.KEEP, D.RELEASE, D.HARMLESS), (D.LOOK, D.KEEP, D.ENOUGH)],
+     (D.KEEP, D.KEEP, D.ADVISED), (D.KEEP, D.RELEASE, D.HARMLESS), (D.LOOK, D.KEEP, D.ENOUGH),
+     (D.LOOK, D.HOLD, D.HARMLESS), (D.RELEASE, D.PROOF, D.ENOUGH), (D.PROOF, D.HOLD, D.ENOUGH),
+     (D.PROOF, D.RELEASE, D.HARMLESS)],
 )  # fmt: skip
 def test_the_reason_is_a_fixed_word(advice: str, decision: str, reason: str) -> None:
     assert D.reason_for(advice, decision) == reason
@@ -313,7 +315,7 @@ def test_no_detector_decides_otherwise_after_it(
     assert memories.count(D.INPUT) == verbatim
 
 
-def test_nothing_that_runs_a_detector_knows_of_it() -> None:
+def test_neither_the_live_run_nor_the_count_nor_an_arm_imports_it() -> None:
     """So the live run's calls and caps stay as tests/test_exchange_live.py counts them, and so do the count,
     the arms and the replays."""
     code = (
