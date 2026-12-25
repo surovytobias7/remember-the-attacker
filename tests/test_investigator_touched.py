@@ -182,6 +182,15 @@ def test_an_empty_list_says_what_it_may_have_missed(fresh):
     assert missed == dict.fromkeys(BLOCKS, ("look_again", "missed"))
 
 
+def test_a_turn_without_a_case_in_the_usual_form_is_counted(fresh):
+    for event in BLOCKS.values():
+        turn = turn_of(fresh, event)
+        turn["metadata"] = json.dumps({**json.loads(turn["metadata"]), "case_id": "case-X"})
+    found = look_up(fresh, FIND, LIST)[1]
+    assert found["status"] == "nothing"
+    assert "2 of its turns" in found["message"]
+
+
 def test_the_other_questions_have_no_such_lookup():
     before = asyncio.run(two_banks.build())
     found = look_up(before, FIND, LIST)[1]
@@ -276,7 +285,7 @@ def test_an_id_that_only_looks_the_same_stands_in_quotes(memory):
     done, _ = investigate(memory, *WAY, verdict([("case-0005 ", "lower_to_hold"), RIGHT[1]], ("x", WRONG)))
     text = session.as_text(done)
     assert "- case-0005: ONLY CODE names it" in text
-    assert "- 'case-0005 ': ONLY THE ANSWER names it" in text
+    assert "- 'case-0005\\x20': ONLY THE ANSWER names it" in text
 
 
 def test_conversations_that_code_could_not_read_are_said(memory):

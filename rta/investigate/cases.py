@@ -132,9 +132,9 @@ def words(advice: str | None) -> str:
 
 
 def shown(case: str) -> str:
-    """A case id as a person reads it. One that is not of the usual letters stands in quotes, so that a space
-    at its end can be seen."""
-    return case if re.fullmatch(r"[\w.-]+", case, re.ASCII) else ascii(case)
+    """A case id as a person reads it. One that is not of the usual letters stands in quotes, and a space in
+    it is written out, so that it can be seen."""
+    return case if re.fullmatch(r"[\w.-]+", case, re.ASCII) else ascii(case).replace(" ", "\\x20")
 
 
 def found_words(row: Mapping[str, Any]) -> str:
@@ -153,7 +153,7 @@ def more_for_a_look(count: int) -> str:
 def could_not_read(count: int) -> str:
     return (
         f"CODE COULD NOT READ {count} conversations, so it asks for a look at each case of which it misses a"
-        " decision."
+        " decision, unless another decision of the case settles it."
     )
 
 

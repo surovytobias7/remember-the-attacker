@@ -166,6 +166,7 @@ class Desk:
         self._turns: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] | None = None
         self._unread = 0  # the decider's conversations and turns that were left out
         self._not_whole = 0  # its turns that hold no complete decision
+        self._no_case = 0  # our own detector's turns with a case id that is none
         self._files: dict[str, list[dict[str, Any]]] = {}  # sha256 -> the opened decisions that name it
         self.lookups: list[dict[str, Any]] = []
 
@@ -221,6 +222,8 @@ class Desk:
             parts.append(f"; {self._unread} conversations or turns of the decider could not be read")
         if self._not_whole:
             parts.append(f"; {self._not_whole} of its turns hold no complete decision and are not listed")
+        if self._no_case:
+            parts.append(f"; {self._no_case} of its turns name no case in the usual form and are not listed")
         return "".join(parts)
 
     async def _run(self, tool: str, argument: str) -> list[dict[str, Any]] | None:
@@ -363,12 +366,15 @@ class Desk:
         refs = self._signers.named(name)
         if len(refs) != 1:
             raise Refused("code found no valid signature for one pattern of this name")
-        own = [
-            (decision, _counted_in(refs[0], counted(decision)))
+        ours = [
+            decision
             for turns in (self._turns or {}).values()
             for decision, _ in turns
-            if decision["run_id"] in self._runs and _in_form(CASE, decision["case_id"])
+            if decision["run_id"] in self._runs
         ]
+        named = [decision for decision in ours if _in_form(CASE, decision["case_id"])]
+        self._no_case = len(ours) - len(named)
+        own = [(decision, _counted_in(refs[0], counted(decision))) for decision in named]
         touched = {decision["case_id"] for decision, said in own if said != "no"}
         times = Counter(decision["event_id"] for decision, _ in own)
         missing = self._left_out()
