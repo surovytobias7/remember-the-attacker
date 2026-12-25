@@ -38,6 +38,5 @@ the other bank used. All numbers: [the count](../exchange.md#does-it-help).
 **The live run** makes three datapacks instead of two and asks for one memory search more: 98 turns, 100 memory searches,
 105 context searches and 104 memory writes in the dry run. It has not run on live Meko.
 
-**What stays in the old layout:** the recorded sessions of the [investigator's](../investigator.md) questions 4 and 5.
-They were asked when both banks used the same two datapacks, and they are not changed. If one of these questions is asked
-now, it reads Bank B's own datapack and the shared one.
+**What stays in the old layout:** the memory that the [investigator's](../investigator.md) questions 4 and 5 read.
+Question 4 was asked when both banks used the same two datapacks, and its recorded session is not changed.

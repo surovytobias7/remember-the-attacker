@@ -1,7 +1,7 @@
-# An investigator that answers from the shared memory
+# An investigator that answers from the detectors' memory
 
 **Exploratory, no part of the study.** An analyst asks about one alert, or in question 5 about several cases. A Claude
-agent that knows only the question chooses what to look up in the detectors' shared memory, and answers with the ids it
+agent that knows only the question chooses what to look up in the detectors' memory, and answers with the ids it
 relied on. Code runs every lookup and checks the answer. The agent changes no score and stores no memory. It ran on
 FakeMeko, our stand-in, not [live Meko](#on-live-meko).
 
