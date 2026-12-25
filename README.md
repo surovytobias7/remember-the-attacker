@@ -53,14 +53,14 @@ decides](docs/exchange.md#a-person-decides), and the bank keeps the signed decis
 
 In a chosen example with fixed rules the mistake touched five customers. Two are attacks that their bank's analyst has
 confirmed, and two were blocked for other reasons too. One is left: without the mistake this genuine customer would have
-been held, not blocked. In the demo you decide. The advice [can be wrong](docs/submission.md#what-meko-adds): in one of
-20 months it was to release, with one more proof, a customer who really was under attack.
+been held, not blocked. In the demo you decide. The advice [can be wrong](docs/submission.md#what-meko-adds): in 20
+months it was to release three customers, with one more proof, and one of them really was under attack.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
 the detectors wrote to Meko, also on FakeMeko so far. Asked once, in a recorded session, who had taught Bank B a block,
 it named Bank A, and added unasked that one of the two patterns behind the lesson had been withdrawn. Code checks that
-every id it cites came back in a lookup, not that a statement is true. The page shows all five recorded answers, with
-what was wrong in them.
+every id it cites came back in a lookup, not that a statement is true. All five recorded answers are [judged
+there](docs/investigator.md), errors included.
 
 ## Try it
 

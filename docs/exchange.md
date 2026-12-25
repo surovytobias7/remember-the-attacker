@@ -19,6 +19,8 @@ To see it on one world, each detector in a process of its own (a few seconds, of
 uv run rta exchange
 ```
 
+Keys for a pair of your own: [turning it on](exchange-record.md#turning-it-on).
+
 ## How it works
 
 **Signatures.** When an analyst confirms an attack, the detector writes the attack's steps to Meko, signed with its

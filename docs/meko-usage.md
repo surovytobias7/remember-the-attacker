@@ -1,7 +1,8 @@
 # How we use Meko
 
 One bank withdraws a lesson. Meko holds the lesson, every decision that it counted in, and the withdrawal. So each bank
-can [list whom the mistake touched](exchange.md#the-review-list) (so far on FakeMeko, our stand-in).
+can [list whom the mistake touched](exchange.md#the-review-list) (opt-in, so far on FakeMeko, our
+stand-in).
 
 **Meko holds behaviour, SQL holds identifiers.** The agents' notes, the steps of confirmed attacks and
 the decisions go to Meko. Phone numbers, devices and accounts are matched by code or in PostgreSQL. Code, not the model,
@@ -72,6 +73,7 @@ All counts of this section are on development worlds, and all but the live one o
 
 **The study did not test Meko's ranking.** A world has three confirmed patterns and the search returns three, so code's
 check decides. With 60 patterns stored, live Meko chose worse than chance: an accepted pattern came back for 110 of 224
-case updates, 171 at random and 219 on FakeMeko. With [one more word in each question](library-ranking.md) it was 223.
+case updates, 171 at random and 219 on FakeMeko. With [one more word in each question](library-ranking.md), which our
+frozen system does not add, it was 223. Both were tests outside the study.
 The likely cause, and why [no action in our live tuning runs depended on it](live-ranking.md), is on [the page with every
 feature](meko-features.md#how-well-the-search-chooses).

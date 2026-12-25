@@ -30,7 +30,7 @@ from rta.memory.errors import QuotaExhausted
 DOCS = Path(__file__).parents[1] / "docs"
 PAGE = (DOCS / "exchange.md").read_text("utf-8")
 RECORD = (DOCS / "exchange-record.md").read_text("utf-8")
-TEXT = " ".join((PAGE + RECORD).split())
+TEXT, RECORD_TEXT = " ".join(PAGE.split()), " ".join(RECORD.split())
 COUNTED = json.loads((DOCS / "results" / "exchange.json").read_text("utf-8"))
 TOTAL = {kind: COUNTED["kinds"][kind]["total"] for kind in KINDS}
 NORMAL, NO_REUSE = "normal", "no_reuse"
@@ -342,14 +342,17 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"{numbers[WRONG]} genuine customers are flagged in each kind if it stands, and {numbers[WITHDRAWN]}"
         " if it is withdrawn",
         f"if it stands, {both({k: w['counted_after'][WRONG] for k, w in wrong.items()})} do",
+        f"tells, world {story.SEED}, is chosen: only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit",
+    ):
+        assert said in TEXT, said
+    for said in (
         f"one more attack is caught (normal worlds, {caught[NORMAL][EXCHANGE] - 1} before), and one more"
         f" genuine customer is flagged in each kind ({flagged[NORMAL][EXCHANGE] - 1} and"
         f" {flagged[NO_REUSE][EXCHANGE] - 1} before)",
         f"One way went from 97 to {caught[NORMAL][A_TO_B]} and from 96 to {caught[NORMAL][B_TO_A]}, and"
         f" without reuse from 51 to {caught[NO_REUSE][A_TO_B]} and from 49 to {caught[NO_REUSE][B_TO_A]}",
         f"the one of [the rule](#the-rule-of-the-count): world {story.SEED}, {story.CAMPAIGN}",
-        f"tells, world {story.SEED}, is chosen: only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit",
         f"Only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit, all in the worlds without reuse, and the"
         f" detector misses all {TOTAL[NO_REUSE]['fits_and_missed_alone']} alone",
     ):
-        assert said in TEXT, said
+        assert said in RECORD_TEXT, said

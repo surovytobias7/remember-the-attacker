@@ -356,7 +356,7 @@ def test_what_the_investigator_said_of_several_cases():
     assert nothing_to_undo in SUBMISSION
     assert "One was a real attack, which neither said; code's list now keeps that block." in SUBMISSION
     assert "Both questions about the two banks were asked before each bank had a datapack" in SUBMISSION
-    assert "The page shows all five recorded answers, with what was wrong in them." in README
+    assert "All five recorded answers are [judged there](docs/investigator.md), errors included." in README
     # Since then code's list also looks at what the bank's own analyst confirmed. C0086 is that attack.
     (world,) = (w for w in result("exchange-review.json")["kinds"]["no_reuse"]["worlds"] if w["seed"] == 101)
     (attack,) = (case for case in world["cases"] if case["customer"] == "C0086")
@@ -394,8 +394,8 @@ def test_whom_a_withdrawn_mistake_touched():
     assert len({seed for seed, _ in release}) == len(release) == 3  # one customer in each of three worlds
     assert sorted(genuine for _, genuine in release) == [False, True, True]
     assert (
-        f"in one of {worlds} months it was to release, with one more proof, a customer who really was under "
-        "attack."
+        f"in {worlds} months it was to release three customers, with one more proof, and one of them really "
+        "was under attack."
     ) in README
     assert (
         "In three of these worlds the advice was to release a customer and ask for one more proof: two were "
