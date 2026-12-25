@@ -204,12 +204,14 @@ in the same place; three clicks and well under a minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
-   wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view). The picture shows
-   it in red, beside it Bank B's second pattern, and the attack that Bank A's detector blocked on 9 November, in whose
-   case both counted after the block. Press **Withdraw the mistake**.
+   wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view), and one of these
+   blocks would have come later anyway. The picture shows the pattern in red, beside it Bank B's second pattern, and
+   the attack that Bank A's detector blocked on 9 November, in whose case both counted after the block. Press
+   **Withdraw the mistake**.
 3. **It is withdrawn, and the screen lists whom it touched.** The table is the
    [review list](exchange.md#the-review-list) of both banks: five customers in whose cases the wrong pattern counted, with
-   what the detector did, what it would have done without the mistake, and what a fixed rule advises. For two
+   what the detector did, what it would have done without the mistake, and what a fixed rule advises. Meko's turns
+   name no customer; each bank finds them in its own case list. For two
    customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The rule
    releases nobody; a person does. The last column, who is genuine, is the evaluator's view. Below, in folds: five
    more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector

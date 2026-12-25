@@ -215,8 +215,8 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     assert "more genuine customers were flagged: {}, {} and {}.".format(*rows) in T.COUNTS
     assert f"Counted the same way on {total['worlds']} development worlds" in T.COUNTS
     # The sentence on the screen, in place of the counts, says no more than they do.
-    assert abs(caught["plain_list"] - caught["rebuild"]) <= 1
-    assert "A plain shared list catches as many attacks" in T.BESIDE_A_LIST
+    assert caught["plain_list"] >= caught["rebuild"]
+    assert "A plain shared list catches as many attacks as Meko does" in T.BESIDE_A_LIST
     limits = " ".join(T.LIMITS)
     gained = total["rebuild_against_no_rebuild"]
     only = gained["caught_only_with_it"]

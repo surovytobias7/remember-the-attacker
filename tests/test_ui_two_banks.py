@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from rta.detect import exchange_story as story
+from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_process import together
 from rta.detect.exchange_review import KEEP, LOWER
 from rta.detect.exchange_story import called
@@ -76,7 +77,12 @@ def test_the_mistake_s_harm_on_the_screen_is_what_the_replay_shows(told: T.Told)
         and look.then.action == "block" and look.without.action == "hold"
     }  # fmt: skip
     assert turned == T.harmed(told) == {"C0020", "C0055"}
-    assert "It has turned the holds of two genuine customers into blocks (evaluator's view)" in T.ran(told)
+    said = "It has turned the holds of two genuine customers into blocks (evaluator's view), and one of these"
+    assert f"{said} blocks would have come later anyway." in T.ran(told)
+    # That is C0055, blocked on the same day in the replay in which nobody made the mistake.
+    never = asyncio.run(replay(read(story.KIND, story.SEED), EXCHANGE)).decisions
+    blocked = {d["account_id"] for d in never if d["action"] == "block"}
+    assert turned & blocked == {"C0055"}
 
 
 def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> None:
@@ -89,11 +95,12 @@ def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> No
     assert [r["Evaluator's view"] for r in rows].count("genuine") == 2
     # C0055's row says which of its decisions is the reason to keep it.
     assert rows[-1]["Without the mistake"].startswith("held")
-    assert rows[-1]["What to do"].endswith("(blocked, 76 on 10 Nov 12:27)")
+    assert rows[-1]["What to do"].replace("\u00a0", " ").endswith("(without it: blocked, 76 on 10 Nov 12:27)")
     derived = [r["Customer"] for r in rows if "a derived pattern counted, too" in r["What to do"]]
     assert derived == ["C0069", "C0077"]
     note = T.review_note(told)
     assert "it releases nobody" in note
+    assert "finds the customers in its own case list" in note  # the shared memory names none
     assert "no proof" in note
     named = re.findall(r"\bC\d{4}\b", " ".join(T.indirect(told)))
     assert len(named) == 5
@@ -223,7 +230,7 @@ def test_the_way_through_the_tab(
     _press(at, T.START)
     text = _words(_tab(at))
     assert "Bank B's analyst confirmed a genuine customer as an attack." in text
-    assert "It has turned the holds of two genuine customers into blocks (evaluator's view)." in text
+    assert "It has turned the holds of two genuine customers into blocks (evaluator's view)" in text
     assert _notes(at).count("signed") == 2
 
     _press(at, T.WITHDRAW)

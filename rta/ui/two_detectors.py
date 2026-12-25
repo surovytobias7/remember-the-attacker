@@ -92,8 +92,8 @@ COUNTS = (
     "type, and more genuine customers were flagged: 42, 40 and 38."
 )
 BESIDE_A_LIST = (  # on the screen, in place of the counts, which are in the fold
-    "A plain shared list catches as many attacks. What Meko adds is why each decision was made, kept beside "
-    "the patterns."
+    "A plain shared list catches as many attacks as Meko does. What Meko adds is why each decision was made, "
+    "kept beside the patterns."
 )
 LIMITS = (
     "**It need not be Meko.** A plain list that both detectors can read caught 72, in the same count. What "

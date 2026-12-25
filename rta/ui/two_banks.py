@@ -23,7 +23,7 @@ from typing import Any
 
 from rta.detect import exchange_story as S
 from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, replay
-from rta.detect.exchange_review import ADVICE, LOOK, Row
+from rta.detect.exchange_review import ADVICE, KEEP, LOOK, Row
 from rta.detect.exchange_review_run import Reviewed, beside, said
 from rta.detect.exchange_review_run import of as review_of
 from rta.detect.exchange_story import BANKS, called, parents, when
@@ -175,10 +175,12 @@ HOW = (
 
 
 def ran(told: Told) -> str:
+    anyway = len(harmed(told) & {row.customer for row in _listed(told) if row.advice == KEEP})
+    later = f", and {_number(anyway)} of these blocks would have come later anyway" if anyway else ""
     return (
         f"**{BANKS[told.story.learner]}'s analyst confirmed a genuine customer as an attack.** Both detectors"
         f" trust the wrong pattern. It has turned the holds of {_number(len(harmed(told)))} genuine customers"
-        " into blocks (evaluator's view). Withdraw it."
+        f" into blocks (evaluator's view){later}. Withdraw it."
     )
 
 
@@ -186,8 +188,8 @@ def taken_back(told: Told) -> str:
     story = told.story
     return (
         f"**{BANKS[story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject it,"
-        f" also a planted copy. Next: {BANKS[story.teacher]}'s detector has blocked a real attack."
-        " Confirm it."
+        f" also a planted copy. Next: {BANKS[story.teacher]}'s detector has blocked a real attack"
+        " (evaluator's view). Confirm it."
     )
 
 
@@ -237,7 +239,7 @@ def review_rows(told: Told) -> list[dict[str, str]]:
             then, without = said(row.shown)
             more = beside(row)
             if row.other is not None and row.advice != LOOK:
-                more.insert(0, f"{said(row.other)[1]} on {when(row.other.ts)}")
+                more.insert(0, f"without it: {said(row.other)[1]} on {_whole(when(row.other.ts))}")
             rows.append(
                 (ADVICE.index(row.advice), row.shown.ts, {
                     "Bank": _whole(BANKS[name]), "Customer": row.customer, "When": _whole(when(row.shown.ts)),
@@ -252,9 +254,9 @@ def review_rows(told: Told) -> list[dict[str, str]]:
 def review_note(told: Told) -> str:
     only = {row.customer for one in told.reviewed.banks.values() for row in one.indirect}
     return (
-        "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank finds its own"
-        " customers, from its own decisions in the shared memory. The score without the mistake is"
-        " computed again from them. Nobody signs a decision, so it is no proof."
+        "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank reads its own"
+        " decisions in the shared memory, and finds the customers in its own case list. The score without the"
+        " mistake is computed again from the decisions. Nobody signs a decision, so it is no proof."
         f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
     )
 
