@@ -3,7 +3,8 @@
 
 A thin layout over ``rta.ui.data``: every number and sentence shown comes from a view model there.
 Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``
-(default ``rta.ui.data.DEFAULT_SEED``). ``?world=<100-119>`` in the page's address opens that world.
+(default ``rta.ui.data.DEFAULT_SEED``). ``?world=<100-119>`` in the page's address opens that world, and
+``?tab=<name>`` that tab, also one of the tabs in "More".
 """
 
 from __future__ import annotations
@@ -44,7 +45,11 @@ ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
 # Slots 3, 7 and 4 (validated together): memory written, recalled and accepted by code. The last is light
 # on white, so every bar carries its number.
 WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
-JOURNEY = "One attack, step by step"
+JOURNEY, MORE = "One attack, step by step", "More"
+TABS = (T.TAB, B.TAB, ASK_TAB, JOURNEY, MORE)
+COMPARISON, QUEUE, FEED, LEARNED, MEKO = MORE_TABS = (
+    "Memory on vs off", "Analyst queue", "Activity feed", "What memory learned", "Meko context",
+)  # fmt: skip
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
@@ -67,7 +72,6 @@ CSS = """
 .rta-part {font-size: 0.95rem; line-height: 1.4; margin-bottom: 0.3rem;}
 .rta-part-more {color: #666666; font-size: 0.82rem; margin-bottom: 0.8rem;}
 [class*="st-key-meko-part-"] {padding: 0.45rem 1rem;}
-.st-key-meko-notice [data-testid="stAlertContainer"] {padding-top: 0.5rem; padding-bottom: 0.5rem;}
 .rta-choice {color: #666666; font-size: 0.82rem; line-height: 1.3; margin-bottom: 1rem;}
 /* One attack's result on each side, the largest words after the title. */
 .rta-verdict {font-weight: 650; font-size: 1.45rem; line-height: 1.3; margin: 0.15rem 0 0;}
@@ -79,12 +83,9 @@ CSS = """
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
 .st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
-/* The nine tabs' names fit beside the sidebar at 1440 pixels. Without this style they do not, and Streamlit
-   may measure them before it arrives: the padding makes it measure again, or its scroll arrow stays. */
-.stTabs [role="tablist"] {gap: 0.7rem; padding-right: 1px;}
-.stTabs [role="tab"] p {font-size: 0.82rem;}
+/* The five tabs are the page's one menu, so they are larger than the tabs inside "More". */
+.stTabs.st-key-tab > div > [role="tablist"] p {font-size: 1.05rem; font-weight: 600;}
 .st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
-.st-key-banks-example {margin: -0.6rem 0;}
 .st-key-second-recalled {padding: 0.6rem 1rem;}
 .rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
 .rta-unseen {color: #666666;}
@@ -111,6 +112,30 @@ def world_in_address(default: int) -> int:
     default is; without one, or with any other value, ``default``."""
     raw = st.query_params.get("world", "")
     return next((s for s in DEVELOPMENT_SEEDS if str(s) == raw), default)
+
+
+def open_tabs() -> tuple[str, str]:
+    """The open tab and the one inside "More". The page's address names them on the first visit, and follows
+    them afterwards, so that a link to a tab can be shared."""
+    state, asked = st.session_state, st.query_params
+    if "tab" not in state:
+        tab, inner = asked.get("tab"), asked.get("more")
+        if tab in MORE_TABS:
+            tab, inner = MORE, tab
+        state["tab"] = tab if tab in TABS else TABS[0]
+        state["more"] = inner if inner in MORE_TABS else MORE_TABS[0]
+    names = {
+        "tab": None if state["tab"] == TABS[0] else state["tab"],
+        "more": state["more"] if state["tab"] == MORE else None,
+    }
+    for name, value in names.items():
+        if asked.get(name) == value:
+            continue
+        if value is None:
+            del asked[name]
+        else:
+            asked[name] = value
+    return state["tab"], state["more"]
 
 
 def get_demo(runs: str, seed: int) -> D.Demo:
@@ -362,15 +387,22 @@ PATTERNS_HELP = "Each confirmed wave-1 campaign becomes one pattern in shared me
 
 
 def header(
-    demo: D.Demo, show: D.Showcase | None, wi: W.WhatIf | None = None, taught: W.WhatIf | None = None
+    demo: D.Demo,
+    show: D.Showcase | None,
+    wi: W.WhatIf | None = None,
+    taught: W.WhatIf | None = None,
+    own: str | None = None,
 ) -> None:
-    """The title and, always in sight above the tabs, what the page is. It stays short, so that the
-    result and the chart of the one-attack tab need no scrolling. The lesson's one button
-    (``rta.ui.lesson``) is here in each of its three states."""
+    """The title and, always in sight above the tabs, what the open tab is and is not: the one place where
+    it says so. It stays short, so that the result and the chart of the one-attack tab need no scrolling.
+    The lesson's one button (``rta.ui.lesson``) is here in each of its three states, unless the open tab has
+    a line of its ``own``: then the lesson changes nothing in it."""
     title, button = st.columns([3, 1], vertical_alignment="center")
     title.title("Remember the Attacker")
     st.markdown(G.OPENING)
-    if wi is not None:
+    if own is not None:
+        st.caption(own)
+    elif wi is not None:
         text, button = st.columns([4, 1], vertical_alignment="center")
         text.warning(f"{L.before(wi)}  \n{W.banner(wi)}", icon="🧪")
         button.button(
@@ -607,11 +639,12 @@ def confirmation_key(seed: int, feed_id: str) -> str:
 
 
 def withhold(demo: D.Demo, feed_ids: Sequence[str], campaign: D.Campaign | None = None) -> None:
-    """Take these confirmations away, and only these; show ``campaign`` if one is given."""
+    """Take these confirmations away, and only these; show ``campaign`` if one is given, in its tab."""
     for item in demo.world.feed:
         st.session_state[confirmation_key(demo.seed, item.feed_id)] = item.feed_id not in feed_ids
     if campaign is not None:
         st.session_state["campaign"] = campaign
+        st.session_state["tab"] = JOURNEY
 
 
 def confirm(seed: int, feed_ids: Sequence[str]) -> None:
@@ -621,15 +654,20 @@ def confirm(seed: int, feed_ids: Sequence[str]) -> None:
     st.session_state["taught"] = (seed, tuple(feed_ids))
 
 
-def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
-    """The sidebar's switches, one per analyst confirmation, all on at first; returns the withheld ones."""
-    st.header("Analyst confirmations")
-    st.caption(W.switch_text(show))
+def confirmations(demo: D.Demo, show: D.Showcase | None, shown: bool) -> tuple[str, ...]:
+    """The sidebar's switches, one per analyst confirmation, all on at first; returns the withheld ones.
+    On a tab that they do not change they are not ``shown``, but they stay as the viewer left them."""
+    if shown:
+        st.header("Analyst confirmations")
+        st.caption(W.switch_text(show))
     withheld = []
     for item in demo.world.feed:
         key = confirmation_key(demo.seed, item.feed_id)
-        st.session_state.setdefault(key, True)
-        if not st.toggle(W.switch_label(item), key=key):
+        # Streamlit forgets the state of a switch that is not drawn, unless it is set again.
+        st.session_state[key] = st.session_state.get(key, True)
+        if shown:
+            st.toggle(W.switch_label(item), key=key)
+        if not st.session_state[key]:
             withheld.append(item.feed_id)
     return tuple(withheld)
 
@@ -985,6 +1023,29 @@ def learning_tab(demo: D.Demo) -> None:
                 st.markdown(f"**{p.pattern_id}** ← {source.title} (wave 1)")
 
 
+# The tabs that the sidebar's switches change, and those that its world does not, with what they say instead.
+SWITCHED = (JOURNEY, COMPARISON, QUEUE, FEED, LEARNED)
+OWN_WORLD = {
+    B.TAB: B.WORLD,
+    ASK_TAB: "This tab shows recorded sessions. Each names its own world.",
+}
+
+
+def pick_world(current: int, default: int) -> int:
+    """The sidebar's picker. The address follows it, so it can be shared."""
+    seed = st.selectbox(
+        "Development world",
+        DEVELOPMENT_SEEDS,
+        index=DEVELOPMENT_SEEDS.index(current),
+        key="world",
+        help="Seeds 100-119; ?world=100 at the end of the page's address opens world 100. The "
+        "reported worlds are not shown; their results are in docs/results.md.",
+    )
+    if str(seed) != st.query_params.get("world", str(default)):
+        st.query_params["world"] = str(seed)
+    return seed
+
+
 def main() -> None:
     if st is None:
         raise SystemExit("The demo UI needs the ui extra: uv run --extra ui rta demo")
@@ -992,22 +1053,20 @@ def main() -> None:
     load = st.cache_resource(show_spinner=False)(get_demo)
     st.set_page_config(page_title="Remember the Attacker · demo", page_icon="🛡️", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
+    tab, inner = open_tabs()
+    place = inner if tab == MORE else tab
     with st.sidebar:
         st.header("Replay")
-        seed = st.selectbox(
-            "Development world",
-            DEVELOPMENT_SEEDS,
-            index=DEVELOPMENT_SEEDS.index(world_in_address(args.seed)),
-            key="world",
-            help="Seeds 100-119; ?world=100 at the end of the page's address opens world 100. The "
-            "reported worlds are not shown; their results are in docs/results.md.",
-        )
-        if str(seed) != st.query_params.get("world", str(args.seed)):
-            st.query_params["world"] = str(seed)  # the address follows the picker, so it can be shared
-        st.markdown(
-            f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"
-            f"**{D.ARM_NAMES[D.ON]}**: {D.ARM_SHAPES[D.ON]}."
-        )
+        seed = world_in_address(args.seed)
+        if place in OWN_WORLD:
+            st.markdown(OWN_WORLD[place])
+        else:
+            seed = pick_world(seed, args.seed)
+        if place in SWITCHED:
+            st.markdown(
+                f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"
+                f"**{D.ARM_NAMES[D.ON]}**: {D.ARM_SHAPES[D.ON]}."
+            )
     try:
         with st.spinner(f"Replaying world {seed} with memory off and on (rules agents, FakeMeko)…"):
             demo = load(str(args.runs), seed)
@@ -1016,7 +1075,7 @@ def main() -> None:
         st.stop()
     show = D.pick_showcase(demo)
     with st.sidebar:
-        withheld = confirmations(demo, show)
+        withheld = confirmations(demo, show, shown=place in SWITCHED)
         st.header("How to read the page")
         st.markdown("○ allow · ◆ step-up: one more proof  \n■ hold · ✕ block: these two are flags")
         st.caption(
@@ -1024,7 +1083,6 @@ def main() -> None:
             "(campaigns, outcomes, verdicts) comes from the labels, read only after the run, and is always "
             "marked as such."
         )
-        st.caption(G.holdout_line(demo))
     keep_campaign(demo, show)
     # The confirmations the viewer has just given back, until another world or another switch.
     if withheld or st.session_state.get("taught", (seed,))[0] != seed:
@@ -1037,58 +1095,43 @@ def main() -> None:
         with st.spinner(f"Replaying world {seed} without {', '.join(without)} (rules agents, FakeMeko)…"):
             result = replay(seed, without, demo)
         if withheld:
-            wi, demo = result, result.demo  # tabs 3 to 7 show the what-if replay
+            wi, demo = result, result.demo  # the tabs in SWITCHED show the what-if replay
         else:
             taught = result  # what it was like without them, to say what they changed
-    header(demo, show, wi, taught)
-    # The lesson's button is above the tabs and its result in one of them, which therefore opens: a new key
-    # makes new tabs, and only new tabs open on their default.
-    lessons = st.session_state["lessons"] = (
-        st.session_state.get("lessons", 0) + bool(st.session_state.get("lesson-start"))
-    )  # fmt: skip
-    tabs = st.tabs(
-        [
-            T.TAB,
-            B.TAB,
-            JOURNEY,
-            "Memory on vs off",
-            "Analyst queue",
-            "Activity feed",
-            "What memory learned",
-            "Meko context",
-            ASK_TAB,
-        ],
-        default=JOURNEY if lessons else None,
-        key=f"tabs-{lessons}",
-    )
+    lines = {T.TAB: T.status_line(seed), B.TAB: B.STATUS, ASK_TAB: G.RECORDED, MEKO: T.status_line(seed)}
+    header(demo, show, wi, taught, own=lines.get(place))
+    # The page knows the open tab, so that the line above and the sidebar show only what counts in it. All of
+    # them are drawn, so that another one opens at once.
+    tabs = dict(zip(TABS, st.tabs(TABS, key="tab", on_change="rerun"), strict=True))
+    with tabs[MORE]:
+        tabs |= zip(MORE_TABS, st.tabs(MORE_TABS, key="more", on_change="rerun"), strict=True)
     if wi is not None:
-        for tab in tabs[3:7]:
-            tab.caption(W.tab_note(wi))
-        for tab in (tabs[0], tabs[7]):
-            tab.caption(W.STAYS_NOTE)
-    with tabs[0]:
-        st.fragment(second_tab)(
-            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
-        )
-    with tabs[1]:
-        st.fragment(banks_tab)(pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF), base_layout)
-    with tabs[2]:
+        for name in (COMPARISON, QUEUE, FEED, LEARNED):
+            tabs[name].caption(W.tab_note(wi))
+        for name in (T.TAB, MEKO):
+            tabs[name].caption(W.STAYS_NOTE)
+    colors = (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
+    with tabs[T.TAB]:
+        st.fragment(second_tab)(every, show, second_figure, pill, colors)
+    with tabs[B.TAB]:
+        st.fragment(banks_tab)(pill, colors, base_layout)
+    with tabs[ASK_TAB]:
+        investigator_tab(every, render_why)
+    with tabs[JOURNEY]:
         if wi is None:
             journey_tab(demo, show)
         else:
             whatif_tab(wi, show)
-    with tabs[3]:
+    with tabs[COMPARISON]:
         comparison_tab(demo)
-    with tabs[4]:
+    with tabs[QUEUE]:
         queue_tab(demo)
-    with tabs[5]:
+    with tabs[FEED]:
         activity_tab(demo)
-    with tabs[6]:
+    with tabs[LEARNED]:
         learning_tab(demo)
-    with tabs[7]:
+    with tabs[MEKO]:
         meko_tab(every, args.runs, show)
-    with tabs[-1]:
-        investigator_tab(every, render_why)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.

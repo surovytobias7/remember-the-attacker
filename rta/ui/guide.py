@@ -32,9 +32,10 @@ PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, me
 
 
 OPENING = (
-    "Four fraud agents share a memory built for **Meko** (here a stand-in): an attack confirmed once can be "
-    "recognised again."
+    "Four fraud agents share a memory built for **Meko**: an attack confirmed once can be recognised again."
 )
+# The line under the title of the tab "Ask why", whose sessions say themselves when they were recorded.
+RECORDED = "**Recorded examples, not a result**: an agent answers questions about a synthetic bank."
 
 
 def status_line(demo: D.Demo) -> str:
@@ -50,13 +51,12 @@ def status_line(demo: D.Demo) -> str:
 def holdout_line(demo: D.Demo) -> str:
     return (
         "**Wave 3 is held out of the demo**: every view ends when it begins, "
-        f"{D.fmt_ts(demo.world.holdout_start)}. The results of the study, wave 3 included, are in "
-        "docs/results.md."
+        f"{D.fmt_ts(demo.world.holdout_start)}."
     )
 
 
 def intro(demo: D.Demo) -> list[str]:
-    """Five short lines for a judge who opens the demo cold, in a folded box."""
+    """Six short lines for a judge who opens the demo cold, in a folded box."""
     return [
         f"**A replay of a synthetic bank**: development world {demo.seed} ({demo.world.generator_version}), "
         f"{len(demo.world.accounts)} customers and {len(demo.world.events):,} events, waves 1 and 2 of three "
@@ -75,8 +75,9 @@ def intro(demo: D.Demo) -> list[str]:
         "highlights, the *Why?* panels, the analyst queue and the Meko context.",
         "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
+        holdout_line(demo),
         "**Where to start**: *One attack, step by step* follows one attack; *Why?* explains any decision; "
-        "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
+        "*More*, *Meko context* shows what each case read from memory, what code accepted and what it wrote. "
         "**Try it**: teach the detector yourself with the button near the title, or switch off any "
         "analyst confirmation in the sidebar, and the world is replayed without it.",
     ]

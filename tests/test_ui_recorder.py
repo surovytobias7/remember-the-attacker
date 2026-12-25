@@ -70,7 +70,8 @@ def test_the_recorder_finds_its_places_buttons_and_figures(
     asyncio.run(prepare(tmp_path, R.SEED))
     at = _app(tmp_path, monkeypatch, R.SEED)
     assert [t.label for t in at.tabs].count(R.ATTACK_TAB) == 1
-    (meko,) = [t for t in at.tabs if t.label == R.MEKO_TAB]
+    (more,) = [t for t in at.tabs if t.label == R.MORE_TAB]
+    (meko,) = [t for t in more.tabs if t.label == R.MEKO_TAB]
     (fold,) = [e for e in meko.expander if e.label == R.LEARNED_FOLD]
     assert not _missing(" ".join(_words(fold)), {"learned": R.MEKO["learned"]})
 

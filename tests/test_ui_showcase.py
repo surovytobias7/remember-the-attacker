@@ -20,6 +20,7 @@ from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui.runs import prepare
 from tests.test_ui_guide import EVALUATOR_ONLY, FORBIDDEN
+from tests.test_ui_whatif import _tab
 
 ROOT = Path(__file__).resolve().parent.parent
 WITHOUT = 100  # a world where no recalled pattern carried a wave-2 catch
@@ -318,7 +319,7 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     told = fold.markdown[0].value
     assert G.PILOT_SPLIT in told
     assert "What memory cost here" in told
-    assert any(G.PILOT_RECALLED in m.value for m in at.tabs[7].markdown)
+    assert any(G.PILOT_RECALLED in m.value for m in _tab(at, "Meko context").markdown)
     campaigns = next(t.value for t in at.table if "What carried the lead" in t.value.columns)
     assert set(campaigns["What carried the lead"]) >= {"recalled pattern", "exact identifier"}
     assert "world" not in at.query_params  # a plain address stays plain

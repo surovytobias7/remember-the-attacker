@@ -303,8 +303,7 @@ def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
 
 
 def _meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
-    with st.container(key="meko-notice"):
-        st.info(M.FAKE_MEKO_NOTE)
+    st.caption(M.LIVE_NOTE)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:

@@ -1063,6 +1063,7 @@ def _app(runs: Path, monkeypatch: pytest.MonkeyPatch):
     app = Path(D.__file__).with_name("app.py")
     monkeypatch.setattr(sys, "argv", ["app.py", "--runs", str(runs), "--seed", str(SEED)])
     at = AppTest.from_file(str(app), default_timeout=120)
+    at.query_params["tab"] = "One attack, step by step"  # with the sidebar's switches
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert not at.error
@@ -1082,7 +1083,7 @@ def _rendered(at) -> dict[str, list[str]]:
 
 def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
-    assert len(at.tabs) == 9
+    assert len(at.tabs) == 10
     # The world picker points to the published results instead of showing a reported world.
     assert "docs/results.md" in at.sidebar.selectbox[0].help
     labels = [m.label for m in at.metric]
@@ -1102,7 +1103,8 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     assert not at.exception, [e.value for e in at.exception]
     shown = _rendered(at)
     assert "W3-" not in repr(shown)
-    assert any(c.value.startswith("**Wave 3 is held out") for c in at.sidebar.caption)
+    intro = next(e for e in at.expander if e.label == "What am I looking at?")
+    assert "**Wave 3 is held out" in intro.markdown[0].value
     # The first screen: what the page is stays in sight, and the longer explanation is folded.
     assert "One chosen example, not a result" in at.main.caption[0].value
     assert not next(e for e in at.expander if e.label == "What am I looking at?").proto.expanded

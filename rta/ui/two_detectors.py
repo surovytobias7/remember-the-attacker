@@ -54,7 +54,7 @@ from rta.ui import data as D
 from rta.ui import verdict as V
 from rta.ui.verdict import DONE
 
-TAB = "Why Meko? A second detector"
+TAB = "Why Meko?"
 START, PLANT, AGAIN = "Start detector B", "Plant a forged pattern", "Back to detector A"
 WITHOUT, WITH = "B without Meko", "B with Meko"
 A, B = "detector-1", "detector-2"  # their run ids, as in the study
@@ -86,7 +86,7 @@ SHORT = {
 
 # The study's totals over the 20 development worlds (docs/results/second-detector.json; a test compares).
 COUNTS = (
-    "**One chosen example, not a result.** On 20 development worlds (FakeMeko, rule-based agents) "
+    "**Counted the same way on 20 development worlds,** "
     "B caught 71 of 120 later attacks with A's patterns, 49 with Meko but without them, 41 without Meko. "
     "**Against it:** a plain shared list does as well (72), nearly all that the patterns add is one attack "
     "type, and more genuine customers were flagged: 42, 40 and 38."
@@ -341,7 +341,7 @@ def players(base: D.Demo, forged: bool = False) -> tuple[tuple[str, str], ...]:
             f"{D.fmt_ts(handed_over(base))}.",
         ),
         (
-            "Meko (here FakeMeko, a stand-in)",
+            "Meko",
             f"Keeps A's {D.plural(count, 'signed pattern')}. No device, payee, phone number or customer is "
             f"in them.{planted}",
         ),
@@ -349,6 +349,14 @@ def players(base: D.Demo, forged: bool = False) -> tuple[tuple[str, str], ...]:
             "Detector B",
             "Starts with nothing learned. With A it shares Meko and the signing key.",
         ),
+    )
+
+
+def status_line(seed: int) -> str:
+    """What this tab is and is not, under the page's title."""
+    return (
+        f"**One chosen example, not a result**: a synthetic bank (development world {seed}), rule-based "
+        "agents, and FakeMeko, a stand-in for Meko. Wave 3 of the attacks is not shown."
     )
 
 
