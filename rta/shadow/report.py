@@ -104,7 +104,7 @@ def _top(shadow: Shadow, events: str, simulated: bool) -> list[Block]:
         Grid(("", "Rules alone", "With memory"), _summary(shadow)),
         Para("An alert is one customer on one day, counted once under the strongest action of that day."
              " Memory is what the detector keeps of the attacks your team confirmed and of its own recent"
-             " cases."),
+             f" cases. Days and times are in {shadow.zone}."),
         Para([
             Bold("A test, not a promise."),
             f" These are fixed rules, tuned on a simulated bank. The cutoff ({shadow.cutoff} of 100) ",
@@ -168,7 +168,8 @@ def _added(shadow: Shadow, names: Names, events: str) -> list[Block]:
 def _worse(shadow: Shadow, names: Names, events: str) -> list[Block]:
     blocks: list[Block] = [Heading(2, "What memory made worse")]
     if shadow.bank.attacks is None:
-        text = "This report cannot say which of the cases above are genuine customers."
+        above = shadow.added or shadow.earlier
+        text = "This report cannot say which of the cases above are genuine customers." if above else ""
     else:
         cases = [(c, None) for c in shadow.added if c.truth == "genuine"]
         cases += [(c, s) for c, s in shadow.earlier if c.truth == "genuine"]
@@ -228,7 +229,7 @@ def _listed(
     for case, seconds in cases[:MAX_CASES]:
         blocks += _case(case, seconds, shadow, names, events)
     if len(cases) > MAX_CASES:
-        blocks.append(Para(f"{len(cases) - MAX_CASES:,} more cases are counted above and not listed."))
+        blocks.append(Para(f"Cases that are counted above and not listed: {len(cases) - MAX_CASES:,}."))
     return blocks
 
 
@@ -324,7 +325,7 @@ def _gaps(bank: Bank) -> list[Block]:
                 f" (the first is line {first[key]:,})."
             )
         if len(reasons) > MAX_SKIPPED:
-            items.append(f"{len(reasons) - MAX_SKIPPED} more kinds of problems are not listed.")
+            items.append(f"Kinds of problems that are not listed: {len(reasons) - MAX_SKIPPED}.")
     for file, columns in bank.unknown.items():
         cut = ", ".join(c[:40] for c in columns[:10])
         items.append(f"Columns of {file} that are not used: {cut}{' and more' if len(columns) > 10 else ''}.")
@@ -427,7 +428,7 @@ def _span(seconds: float) -> str:
 
 
 def _many(count: int, word: str) -> str:
-    return f"{count:,} {word}{'' if count == 1 else 's'}"
+    return f"{count:,} {word}{'' if count == 1 else 'es' if word.endswith('s') else 's'}"
 
 
 def _and(words: Sequence[str]) -> str:

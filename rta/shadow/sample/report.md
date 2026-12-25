@@ -15,7 +15,7 @@
 | Genuine customers held or blocked, of 139 | 5 | 5 |
 | Genuine customers only asked for more proof, of 139 | 16 | 16 |
 
-An alert is one customer on one day, counted once under the strongest action of that day. Memory is what the detector keeps of the attacks your team confirmed and of its own recent cases.
+An alert is one customer on one day, counted once under the strongest action of that day. Memory is what the detector keeps of the attacks your team confirmed and of its own recent cases. Days and times are in UTC.
 
 > **A test, not a promise.** These are fixed rules, tuned on a simulated bank. The cutoff (72 of 100) was not fitted to your bank, so expect other numbers after it is.
 
