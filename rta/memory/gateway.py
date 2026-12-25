@@ -1038,7 +1038,8 @@ class MemoryGateway:
         gateway, and one skipped because the gateway already was."""
         attempt = attempt if attempt is not None else _Attempt()
         # The conversation is not part of the key: a replay never creates one.
-        key_args = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
+        # Only a read of another agent's conversation names that agent (rta.memory.reads).
+        key_args = {"agent_id": self.agent_id, **args, "datapack_id": self.datapacks.id(pack)}
         require_datapack(tool, key_args)
         tape: Cassette | None = getattr(self.transport, "cassette", None)
         if tape is None:
