@@ -52,13 +52,14 @@ reaches no other tool.
 ## What the check says
 
 Each statement of the answer lists its ids. Code marks one that lists no id, or that lists or names an id
-that no lookup returned. It says what each id came with, such as a decision or an unsigned note, and whether
-code had rejected it. For each case file that was opened, it computes the sha256 again.
+that no lookup returned (only the alert's own event may be named freely). It says what each id came with (a
+decision, an unsigned note) and whether code had rejected it. It computes each opened case file's sha256
+again.
 
 The check shows **where a statement comes from, not that it is true**. A right id can stand beside a wrong
 sentence. And decision turns are not signed.
 
-A failed call or a wrong answer is recorded and shown as it is.
+Failures and wrong answers are recorded and shown, too.
 
 ## To run it
 
@@ -68,8 +69,8 @@ Show a recorded session (no model, no Meko; the check runs again):
 uv run rta ask --session <file>
 ```
 
-Ask a question. This calls the pinned Claude model of the [model agents](model-mode.md) up to nine times,
-plus retries, and writes the session to `data/generated/investigate/`:
+This asks a question. It calls the pinned Claude model of the [model agents](model-mode.md) up to nine
+times, plus retries, and writes the session to `data/generated/investigate/`:
 
 ```sh
 uv run rta ask --question 1 --memory fake

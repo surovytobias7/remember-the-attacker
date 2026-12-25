@@ -15,7 +15,7 @@ from rta.detect import model_pin
 from rta.detect.claude_cli import EXPECTED_INIT, ClaudeCliSettings, CliReply, IsolatedCli
 from rta.detect.model_client import ModelClient
 from rta.investigate import agent, session, world
-from rta.investigate.lookups import MAX_LOOKUPS, MAX_QUERY, READS, TOOLS, Desk, ReadOnly
+from rta.investigate.lookups import MAX_ITEM, MAX_LOOKUPS, MAX_QUERY, READS, TOOLS, Desk, ReadOnly
 from rta.memory import FakeMeko, MekoError, MemoryGateway
 from rta.memory.transport import SUPPORTED_TOOLS
 
@@ -167,7 +167,7 @@ def test_a_session_from_the_question_to_a_checked_answer(memory, tmp_path):
     )  # fmt: skip
     assert done["outcome"] == "answered"
     assert [c["status"] for c in done["checks"]["claims"]] == ["backed", "backed"]
-    assert done["checks"]["case_files"] == [{"sha256": sha256, "event_id": event, "matches_the_turn": True}]
+    assert done["checks"]["case_files"] == [{"sha256": sha256, "same_sha256": True, "same_event": True}]
     assert done["model"]["cli_calls"] == 4
     assert done["model"]["tokens"][agent.MODEL] == {"inputTokens": 40, "outputTokens": 20}
     # The first prompt holds the question only. A later one holds what came back before it.
@@ -365,7 +365,7 @@ def test_a_case_file_with_other_bytes_is_not_shown(fresh):
     )
     item = done["lookups"][1]["items"][0]
     assert (item["found"], item["code_check"][:8]) == ({}, "REJECTED")
-    assert done["checks"]["case_files"][0]["matches_the_turn"] is False
+    assert done["checks"]["case_files"] == [{"sha256": sha256, "same_sha256": False, "same_event": False}]
     assert "its sha256 IS NOT the one" in session.as_text(done)
 
 
@@ -394,7 +394,88 @@ def test_a_case_file_without_its_fields_ends_no_session(fresh, content):
     )
     assert [lookup["status"] for lookup in done["lookups"]] == ["ok", "ok"]
     assert "DO NOT AGREE" in done["lookups"][1]["items"][0]["code_check"]
-    assert done["checks"]["case_files"][0]["matches_the_turn"] is False
+    assert done["checks"]["case_files"] == [{"sha256": sha256, "same_sha256": True, "same_event": False}]
+    assert "its sha256 is the one in the decision turn, but it is about ANOTHER EVENT" in session.as_text(
+        done
+    )
+
+
+@pytest.mark.parametrize("field", ["run_id", "event_id", "input", "metadata", "output"])
+@pytest.mark.parametrize("value", ["[" * 100_000, "x " * 200_000, "nested"])
+def test_no_odd_turn_hides_the_others_or_fills_the_prompt(fresh, field, value):
+    event = fresh.questions[1].event_id
+    genuine, store = turn_of(fresh, event), fresh.transport
+    if value == "nested":
+        value = "[" * 1500 + "]" * 1500
+    odd = {**genuine, "message_id": "odd"}
+    if field.endswith("_id"):
+        nested = value.startswith("[[") and value.endswith("]]")
+        # As text: the JSON is written by hand, because it is too deep for the encoder.
+        metadata = json.dumps(json.loads(genuine["metadata"]) | {"event_id": "ev-99999", field: "HERE"})
+        odd["metadata"] = metadata.replace('"HERE"', value if nested else json.dumps(value))
+    else:
+        odd[field] = value
+    read = store._conversation_get
+
+    def with_the_odd_one(args):  # FakeMeko itself could not read some of these
+        reply = read(args)
+        for message in reply["messages"]:
+            if message["message_id"] == genuine["message_id"]:
+                extra = {key: odd[key] for key in message}
+                return {**reply, "messages": [*reply["messages"], extra]}
+        return reply
+
+    store._conversation_get = with_the_odd_one
+    done, cli = ask(fresh, 1, look("open_decision", event), look("open_decision", "ev-99999"), answer(("x",)))
+    # The odd one may take its own page with it, but no other and no session.
+    assert done["outcome"] == "answered"
+    assert max(map(len, cli.prompts)) < 40_000
+    session.save(done, Path("s.json"))
+    assert session.load_session(Path("s.json"))["lookups"] == done["lookups"]
+
+
+def test_one_unreadable_conversation_leaves_the_genuine_ones(fresh):
+    store, event = fresh.transport, fresh.questions[1].event_id
+    log_as_the_decider(fresh, turn_of(fresh, event), event_id="ev-99999")
+    forged = turn_of(fresh, "ev-99999")
+    deep = "[" * 1500 + "]" * 1500
+    for change in ({"input": "[" * 100_000}, {"metadata": '{"record": ' + deep + "}"}):
+        store.messages[forged["message_id"]].update(change)
+        (found,) = look_up(fresh, ("open_decision", event))
+        assert (found["status"], len(found["items"])) == ("ok", 1)
+        assert "1 conversations or turns of the decider could not be read" in found["items"][0]["code_check"]
+
+
+def test_no_genuine_item_is_too_long(memory):
+    turns = memory.transport.messages.values()
+    events = [json.loads(m["metadata"])["event_id"] for m in turns if m.get("metadata")]
+
+    async def go():
+        desk = Desk(memory, "s1")
+        longest = 0
+        for event in events:
+            decision = await desk.look_up("open_decision", event)
+            file = await desk.look_up("open_case_file", decision["items"][0]["found"]["case_file_sha256"])
+            assert [(x["status"], x["message"], len(x["items"])) for x in (decision, file)] == [
+                ("ok", "", 1)
+            ] * 2
+            longest = max(longest, *(len(json.dumps(x["items"], indent=2)) for x in (decision, file)))
+            desk.lookups.clear()  # more than one session may ask
+        return longest
+
+    assert len(events) == 162
+    assert 5_000 < asyncio.run(go()) < MAX_ITEM / 2
+
+
+def test_a_case_file_nested_deep_is_not_shown(fresh):
+    deep = []
+    for _ in range(300):
+        deep = [deep]
+    sha256 = case_file_of(fresh, {"x": deep})
+    log_as_the_decider(fresh, turn_of(fresh, fresh.questions[1].event_id), event_id="ev-99999",
+                       case_file=f"file=x.json sha256={sha256}")  # fmt: skip
+    found = look_up(fresh, ("open_decision", "ev-99999"), ("open_case_file", sha256))[1]
+    assert (found["status"], found["items"]) == ("refused", [])
 
 
 def test_a_case_file_that_is_too_long_is_not_shown(fresh):
@@ -449,7 +530,7 @@ def test_a_conversation_that_cannot_be_read_hides_no_other(memory, monkeypatch):
     assert {lookup["status"] for lookup in opened} == {"ok", "nothing"}
     for lookup in opened:
         said = lookup["message"] or lookup["items"][0]["code_check"]
-        assert "1 conversations of the decider could not be read" in said
+        assert "1 conversations or turns of the decider could not be read" in said
 
 
 def test_a_stranger_cannot_make_a_genuine_pattern_look_rejected(fresh):
@@ -474,9 +555,7 @@ def test_a_case_file_that_two_turns_name_still_matches_the_genuine_one(fresh):
     for first, second in ((event, "ev-88888"), ("ev-88888", event)):
         done, _ = ask(fresh, 1, look("open_decision", first), look("open_decision", second),
                       look("open_case_file", sha256), answer(("x", sha256)))  # fmt: skip
-        assert done["checks"]["case_files"] == [
-            {"sha256": sha256, "event_id": event, "matches_the_turn": True}
-        ]
+        assert done["checks"]["case_files"] == [{"sha256": sha256, "same_sha256": True, "same_event": True}]
         assert "and action agree" in done["lookups"][2]["items"][0]["code_check"]
 
 

@@ -136,7 +136,7 @@ def prompt_of(question: str, lookups: list[dict[str, Any]], left: int) -> str:
         {key: lookup[key] for key in ("n", "tool", "argument", "status", "message", "items")}
         for lookup in lookups
     ]
-    data = json.dumps(shown, indent=1).replace("<", "\\u003c").replace(">", "\\u003e")
+    data = json.dumps(shown).replace("<", "\\u003c").replace(">", "\\u003e")
     last = " You must answer now." if left == 0 else ""
     return f"Question: {question}\n\nLookups left: {left}.{last}\n\n{OPEN}\n{data}\n{CLOSE}\n"
 

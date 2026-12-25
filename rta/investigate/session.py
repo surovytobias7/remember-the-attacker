@@ -80,7 +80,8 @@ def _known(name: str, known: set[str]) -> bool:
 
 
 def _case_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Each case file that was opened: whether its content has the sha256 that a decision turn names."""
+    """Each case file that was opened: whether its content has the sha256 that a decision turn names, and
+    whether it is about that turn's event."""
     named: dict[str, list[str]] = {}  # more than one turn may name a file
     for item in items:
         if item["kind"] == "decision" and item["found"].get("case_file_sha256"):
@@ -92,10 +93,11 @@ def _case_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             digest = None if case is None else case_file_sha256(case)
             events = named.get(item["id"], [])
             event = None if case is None else case.get("event_id")
-            matches = digest == item["id"] and event in events
             files[item["id"]] = {
-                "sha256": item["id"], "event_id": event if matches else None, "matches_the_turn": matches,
-            }  # fmt: skip
+                "sha256": item["id"],
+                "same_sha256": digest == item["id"] and bool(events),
+                "same_event": event in events,
+            }
     return list(files.values())
 
 
@@ -144,6 +146,8 @@ def lookup_text(lookup: Mapping[str, Any]) -> str:
         lines.append(f"   why: {_plain(lookup['note'])}")
     if lookup["status"] != "ok":
         lines.append(f"   {lookup['status'].upper()}: {lookup['message']}")
+    elif lookup["message"]:
+        lines.append(f"   {lookup['message']}")
     for item in lookup["items"]:
         lines.append(f"   - {item['kind']} {_plain(item['id'])}: {item['code_check']}")
     return "\n".join(lines)
@@ -173,8 +177,11 @@ def answer_text(session: Mapping[str, Any]) -> str:
         f"Check: {checks['backed']} of {len(checks['claims'])} statements give only ids that came back."
     )
     for file in checks["case_files"]:
-        says = "is" if file["matches_the_turn"] else "IS NOT"
-        lines.append(f"Case file {file['sha256'][:12]}: its sha256 {says} the one in the decision turn.")
+        says = "is" if file["same_sha256"] else "IS NOT"
+        other = "" if file["same_event"] or not file["same_sha256"] else ", but it is about ANOTHER EVENT"
+        lines.append(
+            f"Case file {file['sha256'][:12]}: its sha256 {says} the one in the decision turn{other}."
+        )
     if not checks["case_files"]:
         lines.append("No case file was opened.")
     lines.append("The check says where a statement comes from, not that it is true.")
