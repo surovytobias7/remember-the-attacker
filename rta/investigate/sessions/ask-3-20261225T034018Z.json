@@ -1,0 +1,524 @@
+{
+  "record": "rta-investigation/1",
+  "session": "ask-3-20261225T034018Z",
+  "started": "2026-12-25T03:40:18Z",
+  "seconds": 26.5,
+  "question": {
+    "number": 3,
+    "text": "Was this step-up right, and what should I tell the customer? The alert is event ev-00977.",
+    "event_id": "ev-00977"
+  },
+  "memory": {
+    "meko": "fake",
+    "world": 105,
+    "detectors": [
+      "detector-1",
+      "detector-2"
+    ],
+    "agents": "rules",
+    "decision_turns": 162
+  },
+  "lookups": [
+    {
+      "n": 1,
+      "note": "I need the logged decision for the alert to see the score, action and recalled memories.",
+      "tool": "open_decision",
+      "argument": "ev-00977",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "ev-00977",
+          "kind": "decision",
+          "found": {
+            "run": "detector-2",
+            "text": "STEP-UP case-0005 at event ev-00977, score 64 of 100.\n\nWhy: the score is below the cutoff of 72 but reaches 50, so more proof is asked for.\n\nWhat gave the score:\n- login, risk 0\n- device, risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact (ev-00977)\n- transaction, risk 0\n- support, risk 27: support contact about second factor, phone or email; support call from an unregistered number (ev-00975)\nScore: 100 x (1 - 0.48 x 0.73), rounded down, is 64.\n\nRecalled memories: 0 accepted, 6 rejected. Code decides, never the search score. To follow another case or a pattern, a case must show its first step and at least 4 steps over 3 channels, in order and in time.\n- rejected: memory 35e5d111-2189-5d07-b639-504cdbec884b in the signals datapack, search score 0.851: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory ff9e9367-5ff6-5bd0-bc51-31cb90082f19 in the signals datapack, search score 0.851: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 28a49a34-0ecb-52c1-b48b-643e74a10c3a in the signals datapack, search score 0.851: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 617e6cc0-fbeb-5bce-bdc0-15a4aabf0483 in the patterns datapack, search score 0.889: it says that it is a confirmed pattern, but carries no signature of our detectors\n- rejected: detector-1/pattern-3, signed for confirmed-3, memory bbffeaf5-9146-50ae-a7ac-21fa70a5d880 in the patterns datapack, search score 0.842: the case follows too few of its steps, or over too few channels (2 steps over 2 channels)\n- rejected: detector-1/pattern-1, signed for confirmed-1, memory a558861c-43b1-5d9c-a37a-fc26b16486b4 in the patterns datapack, search score 0.398: it has too few steps or channels for any case to follow it\n\nSources (they explain, and do not change the score):\n- playbook PB-SUPPORT, section Signs (found by the pattern search)\n- case file case-0005.ev-00977.json, sha256 81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33, artifact 4ff5406f-555b-566c-b074-d8ed479bb548",
+            "for_the_analyst": [
+              "Analyst: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.",
+              "Analyst: read playbook PB-SUPPORT, section Signs.",
+              "Analyst: open case file case-0005.ev-00977.json, and check its sha256 against this turn."
+            ],
+            "case_file_sha256": "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33"
+          },
+          "code_check": "read from a turn in a conversation that names the decider as its agent. A turn is not signed, so nothing proves who logged it. Its text agrees with its data.",
+          "cite": [
+            "ev-00977",
+            "case-0005",
+            "ev-00975",
+            "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+            "35e5d111-2189-5d07-b639-504cdbec884b",
+            "ff9e9367-5ff6-5bd0-bc51-31cb90082f19",
+            "28a49a34-0ecb-52c1-b48b-643e74a10c3a",
+            "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483",
+            "detector-1/pattern-3",
+            "confirmed-3",
+            "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+            "detector-1/pattern-1",
+            "confirmed-1",
+            "a558861c-43b1-5d9c-a37a-fc26b16486b4",
+            "PB-SUPPORT",
+            "PB-SUPPORT/Signs"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 14,
+      "seconds": 0.1
+    },
+    {
+      "n": 2,
+      "note": "I need the case file to see the steps behind the step-up.",
+      "tool": "open_case_file",
+      "argument": "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+          "kind": "case_file",
+          "found": {
+            "case_file": {
+              "accepted_patterns": [],
+              "action": "step_up",
+              "case_id": "case-0005",
+              "channels": [
+                {
+                  "channel": "login",
+                  "evidence_ids": [],
+                  "risk": 0,
+                  "signals": []
+                },
+                {
+                  "channel": "device",
+                  "evidence_ids": [
+                    "ev-00977"
+                  ],
+                  "risk": 52,
+                  "signals": [
+                    "credential_after_support",
+                    "credential_change",
+                    "new_device"
+                  ]
+                },
+                {
+                  "channel": "transaction",
+                  "evidence_ids": [],
+                  "risk": 0,
+                  "signals": []
+                },
+                {
+                  "channel": "support",
+                  "evidence_ids": [
+                    "ev-00975"
+                  ],
+                  "risk": 27,
+                  "signals": [
+                    "sensitive_support",
+                    "unregistered_caller"
+                  ]
+                }
+              ],
+              "corroboration": null,
+              "event_id": "ev-00977",
+              "evidence_ids": [
+                "ev-00977",
+                "ev-00975"
+              ],
+              "guard": {
+                "allows_block": false,
+                "independent_channels": [
+                  "device"
+                ]
+              },
+              "recalled_pattern_ids": [
+                "detector-1/pattern-1",
+                "detector-1/pattern-3"
+              ],
+              "run_id": "detector-2",
+              "score": 64,
+              "signals": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "ts": "2026-11-16T17:01:25Z",
+              "version": 1
+            }
+          },
+          "code_check": "its sha256, computed again from its bytes, is the one in the decision turn. Its event, score and action agree with that turn.",
+          "cite": [
+            "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+            "ev-00977",
+            "case-0005",
+            "ev-00975"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 1,
+      "seconds": 0.0
+    },
+    {
+      "n": 3,
+      "note": "I need playbook PB-SUPPORT to tell you what to say to the customer and what to check.",
+      "tool": "search_knowledge",
+      "argument": "PB-SUPPORT playbook: signs of a support-call takeover, and how to talk to the customer after a step-up",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "60abf8a6-0d6e-5763-91be-69972b77c465",
+          "kind": "card",
+          "found": {
+            "text": "Section: Pattern card pattern-3 > What a reviewer should check\n\n- Device and credentials: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.\n- Transactions: hold transfers to payees added since the first step until the customer confirms them, and ask for the return of any already sent.\n- Support: check how the caller was identified. A request to change a second factor, a phone or an email needs a call back to the number on file.\n- A match is a reason to look, not a verdict: a genuine customer can go through some of these steps.",
+            "search_score": 0.573181
+          },
+          "code_check": "its title is that of a pattern card. Its text was not checked and it is not signed, so nothing says who wrote it: only the pattern itself proves a confirmation.",
+          "cite": [
+            "60abf8a6-0d6e-5763-91be-69972b77c465",
+            "pattern-3"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-LOOKALIKE/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-LOOKALIKE: Genuine customers who look like a takeover > Signs\n\nA login on a device new to the account that belongs to the customer: a new phone, a family\nmember's tablet on a shared account, or a laptop at a new job. Activity outside the home country\nduring travel. A credential reset after a forgotten password, or a support contact about a new\nphone number after the customer changed carriers. A new payee for rent, a car or a family member.\nUsually only one channel looks unusual, the steps come days apart, and nothing points to another\naccount.",
+            "search_score": 0.538037
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-LOOKALIKE/Signs",
+            "PB-LOOKALIKE"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "ef138e86-034f-559d-a854-0c4e05fec11b",
+          "kind": "card",
+          "found": {
+            "text": "Section: Pattern card pattern-1 > What a reviewer should check\n\n- Login: ask the customer, on a number the bank already holds, whether the logins and any new device were theirs.\n- Transactions: hold transfers to payees added since the first step until the customer confirms them, and ask for the return of any already sent.\n- A match is a reason to look, not a verdict: a genuine customer can go through some of these steps.",
+            "search_score": 0.514991
+          },
+          "code_check": "its title is that of a pattern card. Its text was not checked and it is not signed, so nothing says who wrote it: only the pattern itself proves a confirmation.",
+          "cite": [
+            "ef138e86-034f-559d-a854-0c4e05fec11b",
+            "pattern-1"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-AITM/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-AITM: Account takeover through a phishing proxy > Signs\n\nA password-only login or a login on a device new to the account, often from a hosting provider\nnetwork or from outside the home country, shortly after the customer's own login. Within hours\nthe attacker resets a credential or enrols a second factor, adds a new payee and sends a large\ntransfer to the recently added payee. Each step alone looks routine; the short\ntime between them does not.",
+            "search_score": 0.505424
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-AITM/Signs",
+            "PB-AITM"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "cd639ef7-9117-59cf-8641-759c06d07d2e",
+          "kind": "card",
+          "found": {
+            "text": "Section: Pattern card pattern-2 > What a reviewer should check\n\n- Login: ask the customer, on a number the bank already holds, whether the logins and any new device were theirs.\n- Device and credentials: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.\n- Transactions: hold transfers to payees added since the first step until the customer confirms them, and ask for the return of any already sent.\n- A match is a reason to look, not a verdict: a genuine customer can go through some of these steps.",
+            "search_score": 0.497167
+          },
+          "code_check": "its title is that of a pattern card. Its text was not checked and it is not signed, so nothing says who wrote it: only the pattern itself proves a confirmation.",
+          "cite": [
+            "cd639ef7-9117-59cf-8641-759c06d07d2e",
+            "pattern-2"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 2,
+      "seconds": 0.0
+    },
+    {
+      "n": 4,
+      "note": "The decision points to playbook PB-SUPPORT, section Signs, and I need its exact text.",
+      "tool": "search_knowledge",
+      "argument": "PB-SUPPORT: account takeover through a support call, Signs",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "PB-SUPPORT/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-SUPPORT: Social engineering of the support desk > Signs\n\nA support contact about the second factor, phone or email, often a support call from an\nunregistered number, followed by a credential change after the support contact and a login on a\ndevice new to the account. The caller is in a hurry, has partial personal details and presses the\nagent to skip checks. The same caller number may already have been heard about another account.",
+            "search_score": 0.403202
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-SUPPORT/Signs",
+            "PB-SUPPORT"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-LOOKALIKE/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-LOOKALIKE: Genuine customers who look like a takeover > Signs\n\nA login on a device new to the account that belongs to the customer: a new phone, a family\nmember's tablet on a shared account, or a laptop at a new job. Activity outside the home country\nduring travel. A credential reset after a forgotten password, or a support contact about a new\nphone number after the customer changed carriers. A new payee for rent, a car or a family member.\nUsually only one channel looks unusual, the steps come days apart, and nothing points to another\naccount.",
+            "search_score": 0.381377
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-LOOKALIKE/Signs",
+            "PB-LOOKALIKE"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-AITM/Signs",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-AITM: Account takeover through a phishing proxy > Signs\n\nA password-only login or a login on a device new to the account, often from a hosting provider\nnetwork or from outside the home country, shortly after the customer's own login. Within hours\nthe attacker resets a credential or enrols a second factor, adds a new payee and sends a large\ntransfer to the recently added payee. Each step alone looks routine; the short\ntime between them does not.",
+            "search_score": 0.347404
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-AITM/Signs",
+            "PB-AITM"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-LOOKALIKE/Hold",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-LOOKALIKE: Genuine customers who look like a takeover > Hold\n\nDo not hold for a single unusual channel. Hold only when the case also shows the steps of a\ntakeover in order, such as a credential change followed by a new payee and a large transfer, or\nevidence shared with another account.",
+            "search_score": 0.331744
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-LOOKALIKE/Hold",
+            "PB-LOOKALIKE"
+          ],
+          "rejected": {}
+        },
+        {
+          "id": "PB-AITM/Step-up",
+          "kind": "playbook",
+          "found": {
+            "text": "Section: PB-AITM: Account takeover through a phishing proxy > Step-up\n\nSMS codes and codes typed into a page prove nothing here: the proxy relays them. Ask for a\nfactor that the proxy cannot relay: a security key or passkey bound to the bank's own domain, or\na confirmation in the banking app on a device the account used before the new login. Never accept\na code sent to a phone number or email address that changed in the last 72 hours.",
+            "search_score": 0.299253
+          },
+          "code_check": "word for word a section of one of our playbooks",
+          "cite": [
+            "PB-AITM/Step-up",
+            "PB-AITM"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 1,
+      "seconds": 0.0
+    }
+  ],
+  "outcome": "answered",
+  "reason": "",
+  "answer": {
+    "claims": [
+      {
+        "text": "Yes, the step-up followed the rules. The score was 64. That is under the block cutoff of 72 but at least 50, so a step-up is the set action. Only one channel counted as independent, so a block was not allowed anyway.",
+        "ids": [
+          "ev-00977",
+          "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+          "case-0005"
+        ]
+      },
+      {
+        "text": "What raised the score: first, a support contact about the second factor, phone or email, from an unregistered number (ev-00975). Then came a credential change and a new device (ev-00977). This is my conclusion: that order matches the signs in playbook PB-SUPPORT for social engineering of the support desk.",
+        "ids": [
+          "ev-00975",
+          "ev-00977",
+          "PB-SUPPORT/Signs"
+        ]
+      },
+      {
+        "text": "No confirmed attack pattern backs this alert. All 6 recalled memories were rejected. One claimed to be a confirmed pattern but had no detector signature. Another, a signed pattern, matched only 2 steps over 2 channels.",
+        "ids": [
+          "ev-00977",
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483",
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+          "detector-1/pattern-3"
+        ]
+      },
+      {
+        "text": "It could still be the real customer. Someone with a new phone or a new carrier can look like this. There was no risk on transactions or logins. The playbook says not to hold an account for something unusual on a single channel.",
+        "ids": [
+          "PB-LOOKALIKE/Signs",
+          "PB-LOOKALIKE/Hold",
+          "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33"
+        ]
+      },
+      {
+        "text": "What to tell the customer: call back on the number the bank already holds, not the caller's number. Say the extra check is routine after a support call and a credential change. Ask if they made that call, the change and the new-device login. List every password, second-factor, phone and email change, and undo any they don't recognise.",
+        "ids": [
+          "ev-00977",
+          "60abf8a6-0d6e-5763-91be-69972b77c465"
+        ]
+      },
+      {
+        "text": "Advice from another playbook, which I think applies here: do not accept a code sent to a phone number or email address that changed in the last 72 hours. Use the banking app on a device the account used before, or a passkey. The decision is yours to make.",
+        "ids": [
+          "PB-AITM/Step-up"
+        ]
+      }
+    ],
+    "not_found": "I could not find out if the customer made the support call or the changes. The decision log is not signed, but the case file's hash matches it."
+  },
+  "model": {
+    "model": "claude-opus-5-5",
+    "cli_version": "2.1.346",
+    "effort": "medium",
+    "system_sha256": "b4b15c93b528d8e3f949fa4631224c137307181b90632299e6cdfcd31b5dc798",
+    "schema_sha256": "da0ee4ee3d12541e38bd873bc52434497d79a4d56467e48e00e333ef4dfc53fe",
+    "config_sha256": "9e134076fc0bcb81807070f5b2abc0b9791d4e5e79e598f3234375232471e408",
+    "cli_calls": 5,
+    "retries": 0,
+    "retry_reasons": {},
+    "tokens": {
+      "claude-opus-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 2388,
+        "cacheReadInputTokens": 8150,
+        "cacheCreationInputTokens": 15258
+      }
+    },
+    "seconds": 26.3
+  },
+  "meko_calls": {
+    "artifact_get": 1,
+    "conversation_create": 2,
+    "conversation_get": 12,
+    "conversation_list": 1,
+    "knowledgebase_search": 2
+  },
+  "checks": {
+    "claims": [
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00977": [
+            "case_file",
+            "decision"
+          ],
+          "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33": [
+            "case_file",
+            "decision"
+          ],
+          "case-0005": [
+            "case_file",
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00975": [
+            "case_file",
+            "decision"
+          ],
+          "ev-00977": [
+            "case_file",
+            "decision"
+          ],
+          "PB-SUPPORT/Signs": [
+            "decision",
+            "playbook"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00977": [
+            "case_file",
+            "decision"
+          ],
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483": [
+            "decision"
+          ],
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880": [
+            "decision"
+          ],
+          "detector-1/pattern-3": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "PB-LOOKALIKE/Signs": [
+            "playbook"
+          ],
+          "PB-LOOKALIKE/Hold": [
+            "playbook"
+          ],
+          "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33": [
+            "case_file",
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-00977": [
+            "case_file",
+            "decision"
+          ],
+          "60abf8a6-0d6e-5763-91be-69972b77c465": [
+            "card"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "PB-AITM/Step-up": [
+            "playbook"
+          ]
+        },
+        "rejected_ids": {}
+      }
+    ],
+    "backed": 6,
+    "case_files": [
+      {
+        "sha256": "81df06f73eee25056a2194de7bc2b22c99c913cc8315b7882dcc1491fec35f33",
+        "status": "matches"
+      }
+    ]
+  }
+}

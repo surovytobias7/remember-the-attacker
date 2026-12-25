@@ -453,7 +453,7 @@ def test_every_tab_works_without_each_confirmation(
         at.run()
         assert not at.exception, [e.value for e in at.exception]
         assert not at.error
-        assert len(at.tabs) == 8
+        assert len(at.tabs) == 9
         assert "not a result" in at.warning[0].value
         assert all((c in at.warning[0].value) == (c in withheld) for c in CONFIRMATIONS)
         assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[3:7]] == [True] * 4

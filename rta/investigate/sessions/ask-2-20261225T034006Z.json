@@ -1,0 +1,241 @@
+{
+  "record": "rta-investigation/1",
+  "session": "ask-2-20261225T034006Z",
+  "started": "2026-12-25T03:40:06Z",
+  "seconds": 11.2,
+  "question": {
+    "number": 2,
+    "text": "Somebody says this customer matches a confirmed attack. Is that true? The alert is event ev-01034.",
+    "event_id": "ev-01034"
+  },
+  "memory": {
+    "meko": "fake",
+    "world": 105,
+    "detectors": [
+      "detector-1",
+      "detector-2"
+    ],
+    "agents": "rules",
+    "decision_turns": 162
+  },
+  "lookups": [
+    {
+      "n": 1,
+      "note": "I need the decision at ev-01034 to see which memories were recalled and how code judged them.",
+      "tool": "open_decision",
+      "argument": "ev-01034",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "ev-01034",
+          "kind": "decision",
+          "found": {
+            "run": "detector-2",
+            "text": "STEP-UP case-0009 at event ev-01034, score 65 of 100.\n\nWhy: the score is below the cutoff of 72 but reaches 50, so more proof is asked for.\n\nWhat gave the score:\n- login, risk 0\n- device, risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact (ev-01034)\n- transaction, risk 10: new payee added (ev-00909)\n- support, risk 19: support contact about second factor, phone or email (ev-01023, ev-01031)\nScore: 100 x (1 - 0.48 x 0.90 x 0.81), rounded down, is 65.\n\nRecalled memories: 0 accepted, 13 rejected. Code decides, never the search score. To follow another case or a pattern, a case must show its first step and at least 4 steps over 3 channels, in order and in time.\n- rejected: memory 35e5d111-2189-5d07-b639-504cdbec884b in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory ff9e9367-5ff6-5bd0-bc51-31cb90082f19 in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 28a49a34-0ecb-52c1-b48b-643e74a10c3a in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory b131c627-a23a-5eef-8205-67c68690247d in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory bfb35577-73ba-506a-b911-74238bd6e4ee in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory cef2ce93-f077-5ca7-b58c-df721ae96ada in the signals datapack, search score 0.890: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 3b3dec5c-ce54-5ea3-8bc9-332adc1e0c2c in the signals datapack, search score 0.874: this case does not follow the steps of the case it belongs to\n- rejected: memory 6f8159a6-f824-59c2-932f-0d532157c4ee in the signals datapack, search score 0.874: this case does not follow the steps of the case it belongs to\n- rejected: memory 4ea0bb7b-fdcf-5d15-b854-844f52aeae38 in the signals datapack, search score 0.874: this case does not follow the steps of the case it belongs to\n- rejected: memory c8b56b9d-e3cf-5147-952d-0bb03543730b in the signals datapack, search score 0.874: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 617e6cc0-fbeb-5bce-bdc0-15a4aabf0483 in the patterns datapack, search score 0.966: it says that it is a confirmed pattern, but carries no signature of our detectors\n- rejected: detector-1/pattern-3, signed for confirmed-3, memory bbffeaf5-9146-50ae-a7ac-21fa70a5d880 in the patterns datapack, search score 0.858: the case does not show its first step\n- rejected: detector-1/pattern-1, signed for confirmed-1, memory a558861c-43b1-5d9c-a37a-fc26b16486b4 in the patterns datapack, search score 0.547: it has too few steps or channels for any case to follow it\n\nSources (they explain, and do not change the score):\n- playbook PB-SUPPORT, section Signs (found by the pattern search)\n- case file case-0009.ev-01034.json, sha256 f78fca8dcaa77ae5e1daa63f0c3d5260f2a35bc650e8ad60512abb0756532b30, artifact 62a8344d-d1a6-5edc-9161-16d78877509b",
+            "for_the_analyst": [
+              "Analyst: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.",
+              "Analyst: read playbook PB-SUPPORT, section Signs.",
+              "Analyst: open case file case-0009.ev-01034.json, and check its sha256 against this turn."
+            ],
+            "case_file_sha256": "f78fca8dcaa77ae5e1daa63f0c3d5260f2a35bc650e8ad60512abb0756532b30"
+          },
+          "code_check": "read from a turn in a conversation that names the decider as its agent. A turn is not signed, so nothing proves who logged it. Its text agrees with its data.",
+          "cite": [
+            "ev-01034",
+            "case-0009",
+            "ev-00909",
+            "ev-01023",
+            "ev-01031",
+            "f78fca8dcaa77ae5e1daa63f0c3d5260f2a35bc650e8ad60512abb0756532b30",
+            "35e5d111-2189-5d07-b639-504cdbec884b",
+            "ff9e9367-5ff6-5bd0-bc51-31cb90082f19",
+            "28a49a34-0ecb-52c1-b48b-643e74a10c3a",
+            "b131c627-a23a-5eef-8205-67c68690247d",
+            "bfb35577-73ba-506a-b911-74238bd6e4ee",
+            "cef2ce93-f077-5ca7-b58c-df721ae96ada",
+            "3b3dec5c-ce54-5ea3-8bc9-332adc1e0c2c",
+            "6f8159a6-f824-59c2-932f-0d532157c4ee",
+            "4ea0bb7b-fdcf-5d15-b854-844f52aeae38",
+            "c8b56b9d-e3cf-5147-952d-0bb03543730b",
+            "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483",
+            "detector-1/pattern-3",
+            "confirmed-3",
+            "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+            "detector-1/pattern-1",
+            "confirmed-1",
+            "a558861c-43b1-5d9c-a37a-fc26b16486b4",
+            "PB-SUPPORT",
+            "PB-SUPPORT/Signs"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 14,
+      "seconds": 0.1
+    }
+  ],
+  "outcome": "answered",
+  "reason": "",
+  "answer": {
+    "claims": [
+      {
+        "text": "No. The decision at ev-01034 does not show a match with any confirmed attack. It recalled 13 memories, and our code accepted none of them.",
+        "ids": [
+          "ev-01034"
+        ]
+      },
+      {
+        "text": "The best-fitting stored pattern claims to be a confirmed attack. But it carries no signature from our detectors, so our code rejected it. It proves nothing. My guess is that this is where the claim of a match comes from.",
+        "ids": [
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483"
+        ]
+      },
+      {
+        "text": "Two patterns are properly signed as confirmed attacks, and this case matches neither. For confirmed-3, the case does not show the pattern's first step. Confirmed-1 has too few steps or channels for any case to follow it.",
+        "ids": [
+          "detector-1/pattern-3",
+          "confirmed-3",
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880",
+          "detector-1/pattern-1",
+          "confirmed-1",
+          "a558861c-43b1-5d9c-a37a-fc26b16486b4"
+        ]
+      },
+      {
+        "text": "The case still looks risky on its own. It scored 65 of 100, which is below the cutoff of 72 but above 50, so the action was STEP-UP (ask for more proof). Most of the risk came from a new device with a credential change made after a support contact, plus support calls about the second factor and a new payee.",
+        "ids": [
+          "ev-01034",
+          "case-0009",
+          "ev-01023",
+          "ev-01031",
+          "ev-00909"
+        ]
+      },
+      {
+        "text": "Advice: read playbook PB-SUPPORT, section Signs. Check the case file's sha256 against the decision. Review any password, second-factor, phone or email change the customer does not recognise.",
+        "ids": [
+          "PB-SUPPORT/Signs",
+          "f78fca8dcaa77ae5e1daa63f0c3d5260f2a35bc650e8ad60512abb0756532b30"
+        ]
+      }
+    ],
+    "not_found": "The decision turn is not signed, so nothing proves who logged it. I did not open the case file, and I could not find out who wrote the unsigned pattern."
+  },
+  "model": {
+    "model": "claude-opus-5-5",
+    "cli_version": "2.1.346",
+    "effort": "medium",
+    "system_sha256": "b4b15c93b528d8e3f949fa4631224c137307181b90632299e6cdfcd31b5dc798",
+    "schema_sha256": "da0ee4ee3d12541e38bd873bc52434497d79a4d56467e48e00e333ef4dfc53fe",
+    "config_sha256": "9e134076fc0bcb81807070f5b2abc0b9791d4e5e79e598f3234375232471e408",
+    "cli_calls": 2,
+    "retries": 0,
+    "retry_reasons": {},
+    "tokens": {
+      "claude-opus-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1041,
+        "cacheReadInputTokens": 3260,
+        "cacheCreationInputTokens": 3228
+      }
+    },
+    "seconds": 11.1
+  },
+  "meko_calls": {
+    "conversation_create": 1,
+    "conversation_get": 12,
+    "conversation_list": 1
+  },
+  "checks": {
+    "claims": [
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-01034": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "detector-1/pattern-3": [
+            "decision"
+          ],
+          "confirmed-3": [
+            "decision"
+          ],
+          "bbffeaf5-9146-50ae-a7ac-21fa70a5d880": [
+            "decision"
+          ],
+          "detector-1/pattern-1": [
+            "decision"
+          ],
+          "confirmed-1": [
+            "decision"
+          ],
+          "a558861c-43b1-5d9c-a37a-fc26b16486b4": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-01034": [
+            "decision"
+          ],
+          "case-0009": [
+            "decision"
+          ],
+          "ev-01023": [
+            "decision"
+          ],
+          "ev-01031": [
+            "decision"
+          ],
+          "ev-00909": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "PB-SUPPORT/Signs": [
+            "decision"
+          ],
+          "f78fca8dcaa77ae5e1daa63f0c3d5260f2a35bc650e8ad60512abb0756532b30": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      }
+    ],
+    "backed": 5,
+    "case_files": []
+  }
+}

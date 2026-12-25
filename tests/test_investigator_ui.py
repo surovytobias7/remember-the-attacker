@@ -1,0 +1,113 @@
+"""The demo's tab "Ask why": the recorded sessions in the app. No model is called. Needs the ui extra."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from html import escape
+from pathlib import Path
+
+import pytest
+
+from rta.investigate import agent, recorded, world
+from rta.ui import data as D
+from rta.ui import investigator as I
+from rta.ui.runs import prepare
+from tests.test_ui_whatif import _app
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    directory = tmp_path_factory.mktemp("ask-runs")
+    for seed in (100, 105):
+        asyncio.run(prepare(directory, seed))
+    return directory
+
+
+def _tab(at):
+    assert not at.exception, [e.value for e in at.exception]
+    (tab,) = [t for t in at.tabs if t.label == I.TAB]
+    return tab
+
+
+def _words(tab) -> str:
+    return "\n".join(str(e.value) for e in (*tab.markdown, *tab.caption, *tab.success, *tab.warning))
+
+
+def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
+    monkeypatch.setattr(agent, "open_client", lambda: pytest.fail("the demo calls no model"))
+    at = _app(runs, monkeypatch, 105)
+    for number, session in recorded.recorded().items():
+        if number > 1:
+            at.segmented_control(key="ask-question").set_value(number).run()
+        shown = _words(_tab(at))
+        assert I.plain_markdown(session["question"]["text"]) in shown
+        assert "A recorded session, not a live one." in shown
+        assert "FakeMeko, development world 105. No model runs here." in shown
+        for claim in session["answer"]["claims"]:
+            assert escape(I._plain(claim["text"])) in shown
+        for lookup in session["lookups"]:
+            assert escape(lookup["note"]) in shown
+        assert f"{len(session['answer']['claims'])} statements give only ids that came back." in shown
+        assert "not that it is true" in shown
+        for name, text in recorded.READING[number].items():
+            assert f"**{name}.** {text}" in shown
+
+        # The switch opens the decision that the investigator read, with the memories that it recalled.
+        event = session["question"]["event_id"]
+        at.toggle(key="ask-alert").set_value(True).run()
+        tab = _tab(at)
+        case = session["lookups"][0]["items"][0]["found"]["text"]
+        assert event in tab.toggle[0].label
+        score, action = (m.value for m in tab.metric)
+        assert f"score {score} of 100" in case
+        assert case.startswith(action.split()[-1].upper())
+        patterns = next(t.value for t in tab.table if "Written by" in t.value.columns)
+        patterns = patterns[patterns["Datapack"] == "patterns"]
+        forged = patterns[patterns["Written by"] == "unknown, not signed"]
+        assert list(forged["Search score"]) == [_search_score(case, "617e6cc0-fbeb-5bce-bdc0-15a4aabf0483")]
+        assert set(patterns["Written by"]) == {"unknown, not signed", "detector-1"}
+        at.toggle(key="ask-alert").set_value(False).run()
+
+
+def _search_score(case: str, memory_id: str) -> str:
+    (score,) = re.findall(rf"memory {memory_id} in the patterns datapack, search score (\d\.\d+)", case)
+    return score
+
+
+def test_the_opened_decision_recalled_what_the_session_says(runs):
+    decided = I.as_decided(D.load_demo(runs, 105).world, asyncio.run(world.build()))
+    for session in recorded.recorded().values():
+        text = session["lookups"][0]["items"][0]["found"]["text"]
+        view = I.why(decided, session["question"]["event_id"])
+        line = r"^- (ACCEPTED|rejected): .*?memory (\S+) in the (\w+) datapack, search score (\d\.\d+)"
+        said = {(m[1], m[2], m[3], m[0] == "ACCEPTED") for m in re.findall(line, text, re.MULTILINE)}
+        assert len(said) == {1: 12, 2: 13, 3: 6}[session["question"]["number"]]
+        assert said == {
+            (u.memory_id, u.pack, f"{u.search_score:.3f}", bool(u.verified)) for u in view.memories_used
+        }
+        for u in view.memories_used:
+            if u.pack == "patterns":
+                (row,) = [row for row in text.splitlines() if row.startswith("- ") and u.memory_id in row]
+                verdict, _, why = u.verdict.partition(": ")
+                assert row.lower().startswith(f"- {verdict}: ")
+                assert f": {why}" in row
+        assert (view.case_id, view.score) == (
+            re.findall(r"case-\d+", text)[0],
+            int(re.findall(r"score (\d+) of 100", text)[0]),
+        )
+
+
+def test_on_another_world_the_tab_links_to_the_sessions_world(runs, monkeypatch):
+    tab = _tab(_app(runs, monkeypatch, 100))
+    assert not tab.toggle
+    assert "[open that world](?world=105)" in _words(tab)
+
+
+def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_path):
+    monkeypatch.setattr(recorded, "FOLDER", tmp_path)
+    (tmp_path / "ask-1-a.json").write_text("{}", "utf-8")
+    at = _app(runs, monkeypatch, 105)
+    assert "cannot be shown" in _tab(at).error[0].value
+    assert D.DEFAULT_SEED == 105
+    assert len(at.tabs[0].markdown) > 2

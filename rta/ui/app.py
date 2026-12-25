@@ -24,6 +24,8 @@ from rta.ui import two_banks as B
 from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 from rta.ui import whatif as W
+from rta.ui.investigator import TAB as ASK_TAB
+from rta.ui.investigator_app import investigator_tab
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 from rta.ui.two_banks_app import banks_tab
@@ -77,8 +79,9 @@ CSS = """
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
 .st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
-/* The tabs' names fit beside the sidebar at 1440 pixels, with room for one more short name. */
-.stTabs [role="tablist"] {gap: 0.7rem;}
+/* The nine tabs' names fit beside the sidebar at 1440 pixels. Without this style they do not, and Streamlit
+   may measure them before it arrives: the padding makes it measure again, or its scroll arrow stays. */
+.stTabs [role="tablist"] {gap: 0.7rem; padding-right: 1px;}
 .stTabs [role="tab"] p {font-size: 0.82rem;}
 .st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
 .st-key-banks-example {margin: -0.6rem 0;}
@@ -1053,6 +1056,7 @@ def main() -> None:
             "Activity feed",
             "What memory learned",
             "Meko context",
+            ASK_TAB,
         ],
         default=JOURNEY if lessons else None,
         key=f"tabs-{lessons}",
@@ -1083,6 +1087,8 @@ def main() -> None:
         learning_tab(demo)
     with tabs[7]:
         meko_tab(every, args.runs, show)
+    with tabs[-1]:
+        investigator_tab(every, render_why)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.
