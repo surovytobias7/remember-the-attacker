@@ -443,11 +443,11 @@ def test_a_failed_recording_keeps_the_files_of_the_last_one(tmp_path, monkeypatc
     assert all((tmp_path / name).read_text() == "the last recording" for name in names)
 
 
-def test_the_readme_shows_the_small_loop_with_its_caption():
+def test_the_longer_story_shows_the_small_loop_with_its_caption():
     loop = ROOT / "docs" / "images" / "demo.gif"
     assert loop.stat().st_size <= 3_000_000
-    readme = re.sub(r"\s+", " ", (ROOT / "README.md").read_text(encoding="utf-8"))
-    shown = re.search(r"!\[([^\]]{40,})\]\(docs/images/demo\.gif\) _([^_]+)_", readme)
+    story = re.sub(r"\s+", " ", (ROOT / "docs" / "submission.md").read_text(encoding="utf-8"))
+    shown = re.search(r"!\[([^\]]{40,})\]\(images/demo\.gif\) _([^_]+)_", story)
     assert shown is not None
     for words in (
         "evelopment world 105",
@@ -456,6 +456,6 @@ def test_the_readme_shows_the_small_loop_with_its_caption():
         "not a result",
     ):
         assert words in shown[2]
-    # Most catches of the study rest on something else: the paragraph before the loop says so, and
+    # Most catches of the study rest on something else: the page says so before the loop, and
     # tests/test_readme_numbers.py checks its numbers.
-    assert "30 had an exact identifier of a confirmed attack" in readme[: shown.start()]
+    assert "30 had an exact identifier of a confirmed attack" in story[: shown.start()]

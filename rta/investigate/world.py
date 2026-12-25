@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any
@@ -54,15 +54,17 @@ ASKED = {
 
 @dataclass(frozen=True)
 class Question:
-    """What the analyst asks, about one alert. The model gets :attr:`text` and nothing else."""
+    """What the analyst asks, about one alert or about cases. The model gets :attr:`text` and nothing else."""
 
     number: int
     asked: str
-    event_id: str  # the alert: the event at which the detector decided
+    event_id: str | None  # the alert: the event at which the detector decided
+    given: str = ""  # what the analyst says in its place, if the question is about no single alert
+    cases: bool = False  # the answer also lists cases, with an advice for each (rta.investigate.cases)
 
     @property
     def text(self) -> str:
-        return f"{self.asked} The alert is event {self.event_id}."
+        return f"{self.asked} {self.given or f'The alert is event {self.event_id}.'}"
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,10 @@ class Memory:
     trust: Mapping[str, str] | None = None
     # An open gateway to read through, in place of a new one on ``transport`` (rta.investigate.live).
     gateway: Any = field(default=None, repr=False)
+    # For a question about cases (rta.investigate.touched): the runs of the asking bank's own detector, and
+    # code's own list of the cases, which is made after the answer and never shown to the model.
+    runs: frozenset[str] = frozenset()
+    code_list: Callable[[], Awaitable[dict[str, Any] | None]] | None = field(default=None, repr=False)
 
 
 async def _detector(
