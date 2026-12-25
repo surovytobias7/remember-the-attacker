@@ -43,7 +43,8 @@ agent never saw:
 - **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
   phishing, and says so.
 
-Four questions measure no accuracy. The prompt is unchanged since the first; a test compares its hash.
+Five questions measure no accuracy. The prompt is the same for the first four; a test compares its hash. For question 5
+it has [two additions](#a-question-about-several-cases).
 
 ## The first question again, between two banks
 
@@ -81,7 +82,8 @@ It has one lookup more than for the other questions: the turns that name its own
 a pattern counted, with the event, the case, the action, and whether the pattern counted. It gives no reason and no
 advice. So after that lookup, which cases to name is no longer hard. What to do about each it still has to find out.
 
-The answer also lists the cases, with one of six actions for each. Afterwards code makes [its own
+The answer also lists the cases, with one of six actions for each. The prompt names this lookup and these actions.
+Afterwards code makes [its own
 list](exchange.md#the-review-list), which the model never sees, and prints the two beside each other: the cases that
 both name, those that only one names, and whether the advice agrees. A wrong or an incomplete answer is printed as
 plainly as a right one. [What is compared, and how](protocol-changes/2026-12-25-t3-ask-question5.md), was written
@@ -89,9 +91,16 @@ beforehand. Code's list is a fixed rule over turns that nobody signed, so it is 
 
 It was asked once, on FakeMeko. The [session](../rta/investigate/sessions/) is published as it is. Our reading:
 
-- **Right.** TO WRITE after the session.
-- **Imprecise.** TO WRITE after the session.
-- **Missing.** TO WRITE after the session.
+- **Right.** The withdrawn pattern, the two cases and their blocks are as recorded. Its search brought no withdrawal: it
+  read the pattern's name in what code said of Bank A's lesson. By its own count the scores without the pattern are
+  about 83 and 79, which are holds. Code's list says the same, and so does a replay without the mistaken confirmation.
+- **Imprecise.** It says that the pattern did not count in any other turn that names it. That is true, but it had seen
+  only the turns of these two cases, and turns of 15 more name it. It says that it could not check whether another
+  pattern matches; it had four lookups left and did not try.
+- **Missing.** Case-0005 was a real attack, which Bank B's own analyst confirmed a day later, and the customer of
+  case-0003 was genuine. The advice is the same for both, and code's list does not tell them apart either. It does not
+  name the three cases in which a pattern derived from the lesson counted; it says only that it did not check Bank A's.
+  It opened no case file.
 
 ## On live Meko
 

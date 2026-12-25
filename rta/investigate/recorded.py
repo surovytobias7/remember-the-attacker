@@ -55,9 +55,19 @@ READING: dict[int, dict[str, str]] = {
         " lookup, did not open the case file, and does not say so.",
     },
     5: {
-        RIGHT: "TO WRITE after the session.",
-        IMPRECISE: "TO WRITE after the session.",
-        MISSING: "TO WRITE after the session.",
+        RIGHT: "The withdrawn pattern, the two cases and their blocks are as recorded. Its search"
+        " brought no withdrawal: it read the pattern's name in what code said of Bank A's lesson."
+        " By its own count the scores without the pattern are about 83 and 79, which are holds."
+        " Code's list says the same, and so does a replay without the mistaken confirmation.",
+        IMPRECISE: "It says that the pattern did not count in any other turn that names it. That is true,"
+        " but it had seen only the turns of these two cases, and turns of 15 more name it. It says"
+        " that it could not check whether another pattern matches; it had four lookups left and"
+        " did not try.",
+        MISSING: "Case-0005 was a real attack, which Bank B's own analyst confirmed a day later, and the"
+        " customer of case-0003 was genuine. The advice is the same for both, and code's list does"
+        " not tell them apart either. It does not name the three cases in which a pattern derived"
+        " from the lesson counted; it says only that it did not check Bank A's. It opened no case"
+        " file.",
     },
 }
 

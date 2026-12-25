@@ -261,8 +261,9 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
    (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
    answer. The tab calls no model. The first session is about the [two banks](exchange.md) in world 101: a switch opens
    the decision as the agent read it in (Fake)Meko. The second asks which cases a withdrawn lesson of theirs touched, and
-   shows the answer's cases beside the list that code made afterwards. The other three are about world 105: there the switch opens the
-   decision in the run that the agent read about, and if the other tabs show another world, this one links to it.
+   shows the answer's cases beside the list that code made afterwards. The other three are about world 105: there the
+   switch opens the decision in the run that the agent read about, and if the other tabs show another world, this one
+   links to it.
 4. **One attack, step by step.** In this order:
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
      it did so only at or after the harm, or that it never flagged it. A small line under each result
