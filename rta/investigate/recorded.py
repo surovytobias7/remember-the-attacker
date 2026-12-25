@@ -67,10 +67,11 @@ READING: dict[int, dict[str, str]] = {
         " matches, but the two decisions that it opened recalled no other. What it calls a"
         " credential change was a new second factor in case-0003.",
         MISSING: "Case-0005 was a real attack, which Bank B's own analyst confirmed a day later, and the"
-        " customer of case-0003 was genuine. The advice is the same for both, and code's list does"
-        " not tell them apart either. It does not name the three cases in which a pattern derived"
-        " from the lesson counted; it says only that it did not check Bank A's. It opened no case"
-        " file.",
+        " customer of case-0003 was genuine. The advice is the same for both, and code's list did"
+        " not tell them apart either. Since then that list also looks at what the bank's own analyst"
+        " confirmed, and for case-0005 it now says to keep the block. The answer does not name the three"
+        " cases in which a pattern derived from the lesson counted; it says only that it did not check"
+        " Bank A's. It opened no case file.",
     },
 }
 

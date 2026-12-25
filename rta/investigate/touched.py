@@ -10,7 +10,9 @@ code can read, with one of six actions for each (``rta.investigate.cases``).
 
 **Code's own list** is the review list of ``rta exchange --review`` (``rta.detect.exchange_review``). It is
 made after the answer, from Meko through a connection of its own, and the model never sees it. ``cases``
-compares the two. Code's list is a fixed rule over turns that nobody signed, so it is no proof either.
+compares the two. Code's list is a fixed rule over turns that nobody signed, so it is no proof either. Here it
+is made as on the day the question was asked, without the bank's own confirmations: ``rta exchange --review``
+has since learned to look at them, and the recorded comparison stays as it was.
 
 The investigator reads as somebody of Bank B. The customers in the bank's own case list, which the review
 needs, go neither to the model nor into the session: a case is told by its id.
