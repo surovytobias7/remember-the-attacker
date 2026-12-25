@@ -84,11 +84,16 @@ def intro(session: Mapping[str, Any]) -> str:
     day = D.fmt_ts(datetime.fromisoformat(session["started"]))
     model = plain_markdown(session["model"]["model"])
     where = "live Meko" if session["memory"]["meko"] == "live" else "FakeMeko"
-    whose = "two banks' detectors, each with a key of its own," if two_banks(session) else "two detectors"
+    memory, when = "the memory that two detectors share", ""
+    if "datapacks" in session["memory"]:
+        memory = "its bank's own memory and in the one that two banks share"
+    elif two_banks(session):
+        memory = "the memory that two banks' detectors, each with a key of its own, shared"
+        when = ", before each bank kept a memory of its own,"
     return (
         f"**A recorded session, not a live one.** An agent ({model}) got this question and nothing else, and"
-        f" chose itself what to look up in the memory that {whose} share. Recorded"
-        f" {day} UTC on {where}, development world {session['memory']['world']}. No model runs here."
+        f" chose itself what to look up in {memory}. Recorded"
+        f" {day} UTC{when} on {where}, development world {session['memory']['world']}. No model runs here."
     )
 
 

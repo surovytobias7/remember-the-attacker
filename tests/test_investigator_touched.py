@@ -12,6 +12,7 @@ import pytest
 from rta.cli import main
 from rta.detect import exchange_review
 from rta.detect.exchange_review_run import run as review_run
+from rta.detect.exchange_world import PACKS, PATTERNS
 from rta.investigate import agent, cases, session, touched, two_banks
 from rta.investigate.lookups import CASE_TOOLS, LIST_DECISIONS, LISTING, READS, TOOLS, Desk
 from rta.ui import investigator as I
@@ -191,6 +192,19 @@ def test_a_turn_without_a_case_in_the_usual_form_is_counted(fresh):
     found = look_up(fresh, FIND, LIST)[1]
     assert found["status"] == "nothing"
     assert "2 of its turns" in found["message"]
+
+
+def test_nothing_of_bank_a_s_own_datapack_is_opened(fresh):
+    """Neither by the investigator nor by the list that code makes afterwards."""
+    since = len(fresh.transport.calls)
+    done, _ = investigate(fresh, *WAY, verdict(RIGHT))
+    assert done["checks"]["cases"]["result"] == cases.SAME
+    opened = {args["datapack_id"] for _, args in fresh.transport.calls[since:]}
+    assert opened == {str(PACKS["bank-b"].signals), PATTERNS}
+    runs = [
+        json.loads(m["metadata"])["run_id"] for m in fresh.transport.messages.values() if m.get("metadata")
+    ]
+    assert done["memory"]["decision_turns"] == runs.count("b-1") < len(runs)
 
 
 def test_the_other_questions_have_no_such_lookup():

@@ -1,4 +1,4 @@
-"""``rta ask``: an investigator agent answers one of five questions from the shared memory, or a recorded
+"""``rta ask``: an investigator agent answers one of five questions from the detectors' memory, or a recorded
 session is shown again (docs/investigator.md). ``rta.investigate`` does the work."""
 
 from __future__ import annotations
