@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="$policy">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>$title</title>
+<link rel="icon" href="data:,">
+<!-- Made by `$command`, never by hand. -->
+<style>
+:root {
+  --page: #ffffff; --ink: #1b1f24; --soft: #59616b; --line: #d9dde2; --card: #f7f8f9;
+  --link: #b3293a; --on-link: #ffffff; --off: #1f6fcc; --on: #cf5414; --control: #6a4ce2; --harm: #c62f3b;
+  --good: #0b7a5c; --good-fill: #eaf6f1; --warn: #9a6a00; --warn-fill: #fdf5df; --info: #1f6fcc; --info-fill: #ecf3fc;
+  --bad-fill: #fdf0f0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14181d; --ink: #e8eaed; --soft: #a5adb7; --line: #363d46; --card: #1c2127;
+    --link: #f08b96; --on-link: #14181d; --off: #6bacf5; --on: #f7915a; --control: #a996f5; --harm: #f0808a;
+    --good: #5fcba7; --good-fill: #17302a; --warn: #e3b95b; --warn-fill: #33290f; --info: #6bacf5; --info-fill: #182a40;
+    --bad-fill: #3a1f23;
+  }
+}
+* {box-sizing: border-box;}
+html {scrollbar-gutter: stable;}
+body {margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont,
+  "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif; overflow-wrap: break-word;}
+.page {max-width: 1080px; margin: 0 auto; padding: 1.4rem 1.2rem 3rem;}
+h1 {font-size: 1.75rem; line-height: 1.2; margin: 0 0 0.2rem;}
+h2 {font-size: 1rem; margin: 1.2rem 0 0.5rem;}
+p, ul {margin: 0.4rem 0;}
+ul {padding-left: 1.2rem;}
+li {margin: 0.2rem 0;}
+a {color: var(--link);}
+code, pre {font-family: ui-monospace, "Cascadia Mono", Menlo, "Liberation Mono", monospace; font-size: 0.85em;}
+code {overflow-wrap: anywhere;}
+pre {white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 0.7rem 0.9rem; margin: 0.5rem 0; line-height: 1.45;}
+.soft, .status {color: var(--soft); font-size: 0.9rem;}
+.about {border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.9rem; margin: 0.8rem 0 1rem; font-size: 0.93rem;}
+.about p {margin: 0 0 0.2rem;}
+.about details {margin: 0.2rem 0 0; border: 0; padding: 0;}
+.about summary {padding: 0.2rem 0;}
+
+nav {display: flex; flex-wrap: wrap; gap: 0 1.3rem; border-bottom: 1px solid var(--line);}
+nav a {color: var(--ink); text-decoration: none; font-weight: 600; padding: 0.5rem 0; border-bottom: 3px solid transparent;
+  margin-bottom: -1px;}
+nav a:hover {color: var(--link);}
+nav a[aria-current] {color: var(--link); border-bottom-color: var(--link);}
+
+/* What has happened, and the one button that goes on: always in the same place. */
+.act {display: grid; grid-template-columns: 1fr 12.5rem; gap: 1rem; align-items: stretch; margin: 0.8rem 0 1rem;
+  min-height: 5.6rem;}
+.says {border-left: 4px solid var(--info); background: var(--info-fill); border-radius: 0 6px 6px 0; padding: 0.6rem 0.9rem;}
+.says.good {border-color: var(--good); background: var(--good-fill);}
+.says.warn {border-color: var(--warn); background: var(--warn-fill);}
+.says p {margin: 0;}
+.says .count {float: right; margin-left: 0.8rem; color: var(--soft); font-size: 0.85rem;}
+.go {display: block; align-self: center; text-align: center; text-decoration: none; font-weight: 600; border-radius: 8px; padding: 0.6rem 0.8rem;
+  border: 1px solid var(--link); color: var(--link); background: var(--page);}
+.go.main {background: var(--link); color: var(--on-link);}
+.go:hover {text-decoration: underline;}
+.act.three {grid-template-columns: repeat(3, 1fr);}
+.act.three .says {grid-column: 1 / -1;}
+a:focus-visible, summary:focus-visible {outline: 3px solid var(--info); outline-offset: 2px;}
+.says:focus {outline: none;}  /* for screen readers: it is no control */
+
+.grid {display: grid; gap: 0.9rem; margin: 0.8rem 0; align-items: start;}
+.two {grid-template-columns: 1fr 1fr;}
+.three-boxes {grid-template-columns: repeat(3, 1fr);}
+.four {grid-template-columns: repeat(4, 1fr);}
+.wide-left {grid-template-columns: 3fr 2fr;}
+.wide-right {grid-template-columns: 2fr 3fr;}
+.three-boxes, .four {align-items: stretch;}
+.grid > * {min-width: 0;}
+.box {border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem; font-size: 0.94rem;}
+.box p {margin: 0 0 0.3rem;}
+.box p:last-child {margin: 0;}
+.steps {font-size: 0.87rem; margin-top: 0.5rem;}
+.steps .no {color: var(--soft);}
+.name {font-weight: 600; font-size: 0.9rem;}
+.name i {display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; margin-right: 0.4rem; background: var(--c);
+  vertical-align: -0.06rem;}
+.mark {color: var(--soft); font-weight: 400; margin-left: 0.4rem;}
+.result {font-size: 1.35rem; font-weight: 650; line-height: 1.3;}
+.off {--c: var(--off);} .on {--c: var(--on);} .control {--c: var(--control);}
+.which {display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem;}
+.which a {border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.7rem; text-decoration: none; color: var(--ink);
+  font-size: 0.9rem;}
+.which a[aria-current] {border-color: var(--link); color: var(--link); font-weight: 600;}
+
+table {border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 0.6rem 0;}
+th, td {text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border: 1px solid var(--line);}
+th {color: var(--soft); font-weight: 600; background: var(--card);}
+details {border: 1px solid var(--line); border-radius: 8px; margin: 0.6rem 0; padding: 0 0.9rem;}
+summary {cursor: pointer; padding: 0.55rem 0; font-size: 0.95rem;}
+details[open] {padding-bottom: 0.7rem;}
+footer {border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 0.6rem;}
+
+svg {display: block; width: 100%; height: auto; margin: 0.4rem 0;}
+svg text {fill: var(--ink); font-size: 13px;}
+svg .soft {fill: var(--soft); font-size: 12px;}
+svg .b {font-weight: 650;}
+svg .gone {text-decoration: line-through;}
+svg .grid-line {stroke: var(--line);}
+svg .cutoff {stroke: var(--soft); stroke-dasharray: 7 5;}
+svg .harm {stroke: var(--harm); stroke-width: 2; stroke-dasharray: 8 3 2 3;}
+svg .taken {stroke: var(--on); stroke-width: 2; stroke-dasharray: 8 3 2 3;}
+svg .s {stroke: var(--c); fill: none; stroke-width: 2;}
+svg .off.s.path {stroke-dasharray: 2 4;}
+svg .full {fill: var(--c);}
+svg .hollow {fill: var(--page);}
+svg .arrow {stroke: var(--soft); stroke-width: 2; fill: none;}
+svg .head {fill: var(--soft);}
+svg .valid {stroke: var(--good); fill: var(--good-fill); stroke-width: 2;}
+svg .mistake {stroke: var(--harm); fill: var(--bad-fill); stroke-width: 2;}
+svg .withdrawn {stroke: var(--harm); fill: var(--bad-fill); stroke-width: 2; stroke-dasharray: 7 4;}
+svg .open {stroke: var(--soft); fill: var(--page); stroke-width: 2; stroke-dasharray: 2 4;}
+.narrow {display: none;}
+
+.js .state:not(.shown) {display: none;}
+.js .state {scroll-margin-top: 100vh;}  /* an address with a screen opens at the page's top */
+.js .without {display: none;}
+@media (max-width: 720px) {
+  .page {padding: 1rem 0.9rem 2rem;}
+  h1 {font-size: 1.45rem;}
+  .act, .act.three, .two, .three-boxes, .four, .wide-left, .wide-right {grid-template-columns: 1fr;}
+  .act {gap: 0.7rem;}
+  nav {gap: 0 0.9rem; font-size: 0.9rem;}
+  .two.results {grid-template-columns: 1fr 1fr;}
+  .result {font-size: 1.1rem;}
+  .wide {display: none;}
+  .narrow {display: block; max-width: 420px;}
+  table, tbody, tr, td {display: block;}
+  thead {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
+  tr {border: 1px solid var(--line); border-radius: 8px; margin: 0 0 0.6rem; padding: 0.3rem 0;}
+  td {border: 0; padding: 0.15rem 0.7rem;}
+  td:empty {display: none;}
+  td::before {content: attr(data-name) ": "; color: var(--soft);}
+}
+</style>
+<script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+<div class="page">
+$body
+</div>
+<script>
+// Shows one screen of the part that the address names, for example #banks-3. Without this script all
+// screens stand one below the other, and the same links go to them.
+(() => {
+  const states = [...document.querySelectorAll(".state")], parts = [...document.querySelectorAll("nav a")];
+  const show = move => {
+    const now = states.find(s => "#" + s.id === location.hash) || states[0];
+    for (const s of states) s.classList.toggle("shown", s === now);
+    for (const p of parts) {
+      if (p.dataset.part !== now.dataset.part) { p.removeAttribute("aria-current"); continue; }
+      p.setAttribute("aria-current", "page");
+      p.href = "#" + now.id;  // coming back to a part finds it as it was
+    }
+    if (!move) return;
+    const says = now.querySelector(".says"), top = says.getBoundingClientRect().top;
+    says.focus({preventScroll: true});
+    if (top < 0 || top > innerHeight * 0.7) says.scrollIntoView({block: "center"});
+  };
+  // The browser would scroll to the screen's top at each step. The page stays where it is instead.
+  document.addEventListener("click", e => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (link.hash !== location.hash) history.pushState(null, "", link.hash);
+    show(true);
+  });
+  addEventListener("popstate", () => show(true));
+  addEventListener("hashchange", () => show(true));
+  show(false);
+})();
+</script>
+</body>
+</html>

@@ -34,6 +34,14 @@ PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, me
 OPENING = (
     "Four fraud agents share a memory built for **Meko**: an attack confirmed once can be recognised again."
 )
+# How to read the page, in the sidebar.
+HOW_TO_READ = "How to read the page"
+SIGNS = "○ allow · ◆ step-up: one more proof  \n■ hold · × block: these two are flags"
+VIEWS = (
+    "The detector saw events, the analyst's confirmations and its own memory. The evaluator's view "
+    "(campaigns, outcomes, verdicts) comes from the labels, read only after the run, and is always marked as "
+    "such."
+)
 # The line under the title of the tab "Ask why", whose sessions say themselves when they were recorded.
 RECORDED = (
     "**Recorded examples, not a result**: an agent answers questions about synthetic banks. Wave 3 of the "

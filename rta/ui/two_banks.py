@@ -38,12 +38,12 @@ from rta.detect.exchange_story import BANKS, called, parents, when
 from rta.detect.exchange_world import wrong_confirmation
 from rta.detect.noreuse import CUTOFF
 from rta.detect.second import read
+from rta.ui.verdict import RESULTS
 
 TAB = "Two banks"
 START, WITHDRAW, CONFIRM, AGAIN = (
     "Let both detectors run", "Withdraw the mistake", "Confirm Bank A's attack", "Back to the start",
 )  # fmt: skip
-RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
 STATUS = (  # the line under the page's title
     f"**One chosen example, not a result**: two synthetic banks (development world {S.SEED}, no reused device"
     " or payee), rule-based agents, and FakeMeko, a stand-in for Meko. Wave 3 of the attacks is not shown."
@@ -136,6 +136,9 @@ class Box:
     lines: tuple[str, ...]
     state: str  # "valid", "mistake" (it still counts), "withdrawn" or "open"
     parents: tuple[str, ...]
+
+
+MARKS = {"valid": "signed", "mistake": "signed", "withdrawn": "withdrawn", "open": "not confirmed yet"}
 
 
 def _day(ts: str) -> str:
@@ -447,6 +450,11 @@ def picture_note(told: Told, step: int) -> str:
     return f"{text} {VIEW}"
 
 
+CHOSEN = "How this example was chosen, and what speaks against it"
+CHOSEN_NOTE = (
+    "The count and what is not covered: docs/exchange.md; the rule: docs/exchange-record.md. The same "
+    "story in two processes: `uv run rta exchange`."
+)
 LIMITS = (
     "**The rule:** the first attack that a detector catches with a pattern of the other bank, itself derived"
     " from one of its own, and that it does not catch when the other bank teaches it nothing. The rule was"

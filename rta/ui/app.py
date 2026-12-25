@@ -237,7 +237,7 @@ def timeline_figure(
     if label_at is not None:
         _score_labels(fig, rows[label_at].ts, [cells[label_at] for *_, cells in lines])
     harm = next(r for r in rows if r.harm)
-    _vline(fig, harm.ts, HARM, f"{campaign.completion_name} (evaluator's view)", y=1.0)
+    _vline(fig, harm.ts, HARM, V.harm(campaign), y=1.0)
     if show is not None and show.campaign.campaign_id == campaign.campaign_id:
         _vline(
             fig,
@@ -247,11 +247,8 @@ def timeline_figure(
             y=0.12,
             left=show.recall.ts - rows[0].ts > (rows[-1].ts - rows[0].ts) / 2,
         )
-    fig.update_yaxes(
-        range=[-3, 103],
-        tickvals=[0, STEP_UP_AT, cutoff, 100],
-        ticktext=["0", f"step-up from {STEP_UP_AT}", f"hold or block from {cutoff}", "100"],
-    )
+    levels = V.levels(cutoff)
+    fig.update_yaxes(range=[-3, 103], tickvals=list(levels), ticktext=list(levels.values()))
     return base_layout(fig, height=TIMELINE_HEIGHT, y_title="risk score")
 
 
@@ -262,9 +259,8 @@ def second_figure(meeting: T.Meeting, example: T.Example) -> go.Figure:
     names = {D.OFF: T.WITHOUT, D.ON: T.WITH}
     lines = [(names[arm], ARM_COLORS[arm], ARM_DASH[arm], [r.cells[arm] for r in rows]) for arm in D.ARMS]
     fig = timeline_figure(rows, campaign, meeting.demo.cutoff, None, lines, label_at=flag.index - 1)
-    text = f"B takes {example.accepted.name} from Meko"
     late = flag.ts - rows[0].ts > (rows[-1].ts - rows[0].ts) / 2
-    _vline(fig, flag.ts, ARM_COLORS[D.ON], text, y=0.12, left=late)
+    _vline(fig, flag.ts, ARM_COLORS[D.ON], T.taken(example), y=0.12, left=late)
     return fig.update_layout(height=240)
 
 
@@ -1075,13 +1071,9 @@ def main() -> None:
     show = D.pick_showcase(demo)
     with st.sidebar:
         withheld = confirmations(demo, show, shown=place in SWITCHED)
-        st.header("How to read the page")
-        st.markdown("○ allow · ◆ step-up: one more proof  \n■ hold · × block: these two are flags")
-        st.caption(
-            "The detector saw events, the analyst's confirmations and its own memory. The evaluator's view "
-            "(campaigns, outcomes, verdicts) comes from the labels, read only after the run, and is always "
-            "marked as such."
-        )
+        st.header(G.HOW_TO_READ)
+        st.markdown(G.SIGNS)
+        st.caption(G.VIEWS)
     keep_campaign(demo, show)
     # The confirmations the viewer has just given back, until another world or another switch.
     if withheld or st.session_state.get("taught", (seed,))[0] != seed:

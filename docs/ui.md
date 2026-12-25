@@ -163,7 +163,7 @@ comes closest to a flag without getting one. On world 104 there is none, so ther
 **What the tab says against itself.** One chosen example is not a result, and this one is unusual: 19 of the
 22 attacks that the patterns add in the count are a help-desk reset, and W2-05 is not. For
 catching attacks a plain list that both detectors can read does as well as Meko. The sentence on the screen says so, after
-what Meko is for: it keeps each pattern, the decisions it led to and its withdrawal, and from these a bank finds the
+what Meko is for: it keeps each pattern, the decisions it led to and its withdrawal, and from these a bank can list the
 cases that a mistake touched ([Two banks](#two-banks)). The counts are in the fold. And a rejected memory can still do something: it takes a place in a
 search. On world 100 that changes one of B's 1,040 decisions, and the tab says so there.
 
@@ -565,6 +565,26 @@ case code accepted a corroboration from another case, which turned a step-up int
 steps up 25 genuine customers and opens 65 cases, 15 of them with a hold or block with memory on
 and 14 with memory off. One development world is an example, not a result; the pilot over
 the twenty development worlds is in [`docs/detection.md`](detection.md).
+
+## The recorded steps as one file
+
+[`docs/demo/index.html`](demo/index.html) is for a judge who installs nothing: the tab **Two banks** with all three
+decisions, the tab **Why Meko?** with both forgeries, and what its switch shows as recorded on live Meko. A click
+shows the next recorded step; nothing is computed in the browser. It is one file with its style, script and data
+inside, it asks no other host for anything and sets no cookie, so it opens from a disk and from any static host.
+GitHub itself shows only its source text. Make it again after a change to one of these tabs:
+
+```
+uv run python -m rta.ui.one_file            # about 5 seconds, offline, no ui extra
+uv run python -m rta.ui.one_file --check    # only say whether the file is current
+```
+
+[`rta/ui/one_file.py`](../rta/ui/one_file.py) runs the tabs' own replays and takes their words from the same view
+models; the frame, style and script are in [`rta/ui/one_file.html`](../rta/ui/one_file.html). Three things of the
+tabs are not in it: the ids that follow from a signing key (each replay makes new keys), the message that detector A
+signed, word for word, and the pictures of Meko's portal, for which it links to
+[Three decisions on live Meko](three-decisions.md). [`tests/test_ui_one_file.py`](../tests/test_ui_one_file.py)
+fails when the committed file is not what this code makes.
 
 ## Code
 

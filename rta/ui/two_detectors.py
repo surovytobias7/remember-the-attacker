@@ -51,6 +51,7 @@ from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.memory.gateway import MemoryHit
 from rta.ui import data as D
+from rta.ui import lesson as L
 from rta.ui import verdict as V
 from rta.ui.verdict import DONE
 
@@ -380,6 +381,14 @@ def opening() -> str:
     )
 
 
+LEARNED = "What the analyst confirmed while detector A was running"
+
+
+def learned(base: D.Demo) -> list[str]:
+    """What A knows: the confirmed attacks."""
+    return [f"{item.feed_id}: {L.earlier_attack(base.world, item)}." for item in base.world.feed]
+
+
 def met(meeting: Meeting) -> str:
     """What happened, and what comes next."""
     if meeting.example is None:
@@ -400,6 +409,22 @@ def moment(meeting: Meeting, arm: str, example: Example) -> str:
     d = meeting.demo.runs[arm].decision_by_event[example.flag.event_id]
     needs = f"; a hold or block needs {meeting.demo.cutoff}" if arm == D.ON else ""
     return f"At step {example.flag.index}: score {d['score']}, {D.ACTION_NAMES[d['action']]}{needs}"
+
+
+def taken(example: Example) -> str:
+    """In the chart, where B got the pattern."""
+    return f"B takes {example.accepted.name} from Meko"
+
+
+def got(example: Example) -> tuple[str, ...]:
+    """What B had from Meko at its first flag: a heading and three checks."""
+    shown = sum(s.followed for s in example.steps)
+    return (
+        f"**What B got from Meko at step {example.flag.index}**",
+        f"✓ **{example.accepted.name}**, an attack that A learned",
+        "✓ **Signature checked:** signed by A",
+        f"✓ **Steps matched:** {shown} of its {len(example.steps)}, in order",
+    )
 
 
 def step_lines(example: Example) -> list[tuple[bool, str]]:
@@ -547,6 +572,8 @@ async def forge(meeting: Meeting, whose: Target, kind: str) -> Forged | None:
 
 
 NEVER_BACK = "**No search of detector B brought the forged pattern back**, so there was nothing to reject."
+PLANTED = "The forged pattern"
+BELIEVED = "If B had believed it"
 CONTROL = "a control replay: the same memory, but signed with our key"
 SIGNED = (
     "One string in the memory's metadata; the signature covers its exact characters. In the replay detector "
@@ -573,6 +600,27 @@ def trick(forged: Forged) -> str:
     )
 
 
+def forged_sides(forged: Forged) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
+    """What B did beside the control: a name, the result and a line on it."""
+    return (
+        (WITH, f"{V.RESULTS[forged.action]}, score {forged.score}", same(forged)),
+        (BELIEVED, f"{V.RESULTS[forged.believed_action]}, score {forged.believed}", CONTROL),
+    )
+
+
+def returned_rows(forged: Forged) -> list[dict[str, str]]:
+    """What the customer's search brought back, as a table. Its cells are Markdown."""
+    return [
+        {
+            "Came back from Meko": r.name,
+            "Signature": r.signature,
+            "What B did": f"{'✓ accepted' if r.accepted else '✗ rejected'}: {r.verdict}",
+            "In the trace": f"`{r.trace}`" if r.trace else "",
+        }
+        for r in forged.returned
+    ]
+
+
 def same(forged: Forged) -> str:
     was = "the same score as before" if forged.score == forged.before else f"was {forged.before}"
     return f"genuine customer {forged.target.customer} (evaluator's view): {was}"
@@ -589,6 +637,12 @@ def unchanged(forged: Forged) -> str:
     if forged.outcome is not None:
         text += f" The attack: {forged.outcome[:1].lower()}{forged.outcome[1:]} (evaluator's view)."
     return text
+
+
+CHOSEN = "How this example was chosen, and what speaks against it"
+CHOSEN_NOTE = (
+    "The count and its rule: docs/second-detector.md. How a pattern is signed: docs/shared-memory.md."
+)
 
 
 def chosen(meeting: Meeting | None) -> str:
