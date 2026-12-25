@@ -94,3 +94,8 @@ print the one deselected live test.
 
 The development server is shared, so its timings vary with the load of other work: the same
 `-n 2` run took 6 min 47 s when other agents' test runs were using the cores.
+
+On 25 Dec 2026 the suite had about twice as many tests as on 14 Dec (4,272 passed on Windows). The
+Windows jobs that passed that morning took 12 to 25 minutes. One slow runner needed 27 min 23 s for the first
+pytest step alone, with all its tests passed, and the job was cut off at its limit of 30 minutes.
+The limit has been 45 minutes since then.
