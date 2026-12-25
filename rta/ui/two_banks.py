@@ -229,7 +229,7 @@ def refusals(told: Told) -> list[str]:
     lines = []
     for name, found in told.story.refused.items():
         lines.append(
-            f"**{BANKS[name]}'s detector** met the pattern or its copy in {found.searches} searches and"
+            f"**{BANKS[name]}'s detector** met the pattern or its copy in {found.updates} case updates and"
             f" counted it {found.counted} times."
         )
         for revision in found.revisions:

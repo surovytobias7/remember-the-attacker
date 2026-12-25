@@ -177,7 +177,7 @@ in the same place; three clicks and well under a minute:
    signed patterns, and the attack that Bank A's detector blocked on 9 November, in whose case both counted. Press
    **Withdraw the mistake**.
 3. **It is withdrawn.** Both detectors reject the pattern from then on, also a copy that somebody plants again: they met
-   it in 32 and 33 searches and counted it 0 times. One event of another genuine customer is allowed with score 0; if
+   it in 32 and 33 case updates and counted it 0 times. One event of another genuine customer is allowed with score 0; if
    the mistake stood, it would be a step-up with score 56. Press **Confirm bank A's attack**.
 4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your confirmation
    the score is 68 there, and the attack is blocked only at the harm. The picture is the whole lineage: who confirmed

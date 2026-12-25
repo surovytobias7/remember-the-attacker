@@ -95,7 +95,7 @@ def test_the_numbers_in_the_docs_are_the_story_s(told: T.Told) -> None:
     refused = told.story.refused
     stood, back = T.mistake_sides(told)
     for text in (
-        f"in {refused[A].searches} and {refused[B].searches} searches and counted it 0 times",
+        f"in {refused[A].updates} and {refused[B].updates} case updates and counted it 0 times",
         f"is allowed with score {back.result.rsplit(' ', 1)[1]}",
         f"a step-up with score {stood.result.rsplit(' ', 1)[1]}",
         f"{told.story.stopped.minutes_before_the_harm} minutes before the harm: score"
