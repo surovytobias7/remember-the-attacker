@@ -42,9 +42,10 @@ which. An analyst who was wrong withdraws the confirmation; once Meko holds the 
 the pattern.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
-the detectors wrote to the shared memory, also on FakeMeko so far. Asked who taught us that, it named the other bank, and
-added unasked that one of the patterns behind the lesson had been withdrawn. It can only read. Code checks that every id
-it cites came back in a lookup: that shows where a statement comes from, not that it is true.
+the detectors wrote to the shared memory, also on FakeMeko so far. Asked once, in a recorded session with the two banks,
+why a customer was blocked and who had taught that, it named the other bank. It added unasked that one of the two
+patterns behind the lesson had been withdrawn; the lesson itself had not. It can only read. Code checks that every id it
+cites came back in a lookup: that shows where a statement comes from, not that it is true.
 
 ## Try it
 
@@ -56,8 +57,8 @@ cd remember-the-attacker
 uv run --extra ui rta demo      # opens http://127.0.0.1:8501
 ```
 
-In the tab **Why Meko?** press **Start detector B**; the switch **Recorded on live Meko** beside it shows what happened
-there on 24 December. Then open **Two banks** and **Ask why**.
+In the tab **Why Meko?** press **Start detector B**. The switch **Recorded on live Meko** at the top of the tab shows
+what happened there on 24 December. Then open **Two banks** and **Ask why**.
 
 ## How it works
 
@@ -65,7 +66,7 @@ there on 24 December. Then open **Two banks** and **Ask why**.
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The picture shows the opt-in mode with two banks;
-our study ran one detector.
+its investigator reads the decisions that the detectors kept whole (`--complete-turns`). Our study ran one detector.
 
 **For judges:** [three decisions on live Meko](docs/three-decisions.md), then
 [five on FakeMeko](docs/walkthroughs-reported.md) (four from the study), each set with a miss;

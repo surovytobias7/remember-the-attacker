@@ -209,9 +209,9 @@ PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and bo
 [`rta ask`](investigator.md) a Claude agent decides itself: an analyst asks why a customer was blocked, and the agent
 chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
 cannot write. Code checks that every id in the answer came back in a lookup, which shows where a statement comes from,
-not that it is true. Asked about a block at one of the two banks, it named the other bank as the teacher, and added
-unasked that one of the two patterns behind that lesson had been withdrawn. It has answered four questions on FakeMeko,
-which measures no accuracy, and it has not run on live Meko.
+not that it is true. Asked once about a block at one of the two banks, it named the other bank as the teacher, and
+added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not. It has
+answered four questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 

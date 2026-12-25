@@ -314,3 +314,17 @@ def test_two_banks_that_teach_each_other():
         assert f"| {label} | {cells} |" in SUBMISSION
     assert "but a plain list helps as much." in README
     assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())
+
+
+def test_what_the_investigator_said_of_the_two_banks():
+    (path,) = (ROOT / "rta" / "investigate" / "sessions").glob("ask-4-*.json")
+    session = json.loads(path.read_text("utf-8"))
+    assert session["question"]["text"].startswith("Why was this customer blocked, and who taught us that?")
+    said = " ".join(claim["text"] for claim in session["answer"]["claims"]).lower()
+    assert "who taught us: bank-a" in said  # it was asked at the other one, bank B
+    assert "built its pattern from two bank-b patterns" in said
+    assert "bank-b/b-1/pattern-1, was withdrawn by bank-b" in said
+    assert "nobody has withdrawn it" in said  # bank A's own pattern
+    for page in (README, SUBMISSION):
+        assert "unasked that one of the two patterns behind" in page
+        assert "had been withdrawn; the lesson itself had not." in page
