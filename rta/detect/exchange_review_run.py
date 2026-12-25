@@ -68,8 +68,7 @@ async def of(
         held = await read_meko(gateway, public)
         if held is None:
             raise RuntimeError("Meko lists no withdrawals or no turns now, so there is no review list")
-        confirmed = confirmations(own.stats["feed"])
-        banks[name] = review(name, held, case_list(own.decisions), {RUNS[name]}, confirmed)
+        banks[name] = review(name, held, case_list(own.decisions), {RUNS[name]}, confirmations(own))
         withdrawn = held.withdrawn
     named = {row.customer for found in banks.values() for row in (*found.rows, *found.indirect)}
     return Reviewed(

@@ -323,7 +323,7 @@ def review_note() -> str:
     )
 
 
-INDIRECT = "Only for a look: a pattern counted that was derived from the mistake"
+INDIRECT = "Five more customers: a pattern counted that was derived from the mistake"
 
 
 def indirect(told: Told) -> list[str]:
@@ -331,7 +331,7 @@ def indirect(told: Told) -> list[str]:
         return ", ".join(dict.fromkeys(row.customer for row in one.indirect if row.advice == advice))
 
     lines = [
-        f"**{BANKS[name]}:** {who(one, LOOK) or 'nobody'}"
+        f"**{BANKS[name]}:** for a look: {who(one, LOOK) or 'nobody'}"
         + (f". Its analyst has already confirmed: {known}" if (known := who(one, CONFIRMED)) else "")
         for name, one in told.reviewed.banks.items() if one.indirect
     ]  # fmt: skip

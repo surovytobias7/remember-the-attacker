@@ -21,9 +21,10 @@ decision without an answer. That is why a person decides.
 there is left out and counted.
 
 **Lineage.** A pattern that was derived from a withdrawn one stands on its own confirmation and still counts.
-The cases in which one counted are named as indirect and only for a look, without another score. What was
-derived from what is read from the bank's own turns, as far as they say it. If it came from the mistake over
-a pattern that only the other bank used, the bank's turns do not say so, and the case is missing there.
+The cases in which one counted are named as indirect, without another score: for a look, unless the bank's
+analyst has confirmed them. What was derived from what is read from the bank's own turns, as far as they say
+it. If it came from the mistake over a pattern that only the other bank used, the bank's turns do not say so,
+and the case is missing there.
 
 **The advice** is a fixed rule of two actions (:func:`advise`), after one question: has the bank's own analyst
 confirmed the case as an attack (:class:`Confirmation`)? Then it stays as it is. The bank knows that itself,
@@ -44,7 +45,7 @@ from rta.detect.exchange import Exchange, Ref, _ref, new_key
 from rta.detect.exchange_detector import texts_of
 from rta.detect.exchange_record import read_part
 from rta.detect.features import epoch
-from rta.detect.pipeline import STEP_UP_AT, action_for, score_case
+from rta.detect.pipeline import STEP_UP_AT, RunResult, action_for, score_case
 from rta.memory import MekoError, MemoryGateway
 from rta.memory.reads import list_conversations, read_turns
 
@@ -90,7 +91,7 @@ def case_list(decisions: Iterable[Mapping[str, Any]]) -> dict[str, Own]:
 class Confirmation:
     """The bank's own analyst confirmed an attack. Times are epoch seconds."""
 
-    events: frozenset[str]
+    cases: frozenset[str]  # the detector's cases that hold an event of the attack
     at: int
     withdrawn_at: int | None = None
 
@@ -99,9 +100,16 @@ class Confirmation:
         return self.at < moment and (self.withdrawn_at is None or self.withdrawn_at > moment)
 
 
-def confirmations(feed: Iterable[Mapping[str, Any]]) -> tuple[Confirmation, ...]:
-    """What a detector's analyst confirmed, from the ``feed`` in its run's statistics."""
-    return tuple(Confirmation(frozenset(f["event_ids"]), f["confirmed_at"], f["withdrawn_at"]) for f in feed)
+def confirmations(result: RunResult) -> tuple[Confirmation, ...]:
+    """What a detector's analyst confirmed, from the detector's own result."""
+    case_of = {d["event_id"]: d["case_id"] for d in result.decisions if d["case_id"]}
+    return tuple(
+        Confirmation(
+            frozenset(case_of[e] for e in one["event_ids"] if e in case_of),
+            one["confirmed_at"], one["withdrawn_at"],
+        )
+        for one in result.stats["feed"]
+    )  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -349,9 +357,9 @@ def _moment(held: Held, own: Mapping[str, Own]) -> int:
     return max(map(epoch, times), default=0)
 
 
-def _confirmed(row: Row, cases: Mapping[tuple[str, str], int]) -> Row:
+def _confirmed(row: Row, cases: Mapping[str, int]) -> Row:
     """The row with the analyst's word before the rule's, if there is one and something was done."""
-    at = cases.get((row.customer, row.case_id))
+    at = cases.get(row.case_id)
     if at is None or row.advice == NOTHING:
         return row
     return replace(row, advice=CONFIRMED, confirmed_at=at, by_actions=row.advice)
@@ -393,7 +401,7 @@ def review(
     moment, known = _moment(held, own), {}
     for one in sorted(confirmed, key=lambda one: one.at, reverse=True):  # the first one is the one named
         if one.stood(moment):
-            known |= {(own[e].customer, own[e].case_id): one.at for e in one.events if e in own}
+            known |= dict.fromkeys(one.cases, one.at)
     rows, only = ([_confirmed(row, known) for row in part] for part in (rows, only))
     return Review(
         bank,

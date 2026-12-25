@@ -108,9 +108,10 @@ def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> No
     assert "no proof" in note
     named = re.findall(r"\bC\d{4}\b", " ".join(T.indirect(told)))
     assert len(named) == 5
+    assert T.INDIRECT.startswith("Five more customers: ")  # some for a look, and some confirmed
     assert T.indirect(told)[:2] == [
-        "**Bank A:** C0139. Its analyst has already confirmed: C0025",
-        "**Bank B:** C0126. Its analyst has already confirmed: C0008, C0070",
+        "**Bank A:** for a look: C0139. Its analyst has already confirmed: C0025",
+        "**Bank B:** for a look: C0126. Its analyst has already confirmed: C0008, C0070",
     ]
     assert not {r["Customer"] for r in rows} & set(named)
 

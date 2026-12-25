@@ -98,7 +98,7 @@ def of(name: str, held: Helds, own: Mapping[str, Mapping[str, Own]], *confirmed:
 @pytest.fixture(scope="module")
 def said(done: Run) -> dict[str, tuple[Confirmation, ...]]:
     """What each bank's own analyst confirmed."""
-    return {name: R.confirmations(side.result().stats["feed"]) for name, side in done.sides.items()}
+    return {name: R.confirmations(side.result()) for name, side in done.sides.items()}
 
 
 def row(found: R.Review, customer: str) -> R.Row:
@@ -456,19 +456,18 @@ def test_only_what_was_known_when_the_list_was_made_counts(
     moment = max(epoch(one.ts) for one in own[B].values())
     assert moment > max(epoch(why["at"]) for why in held[B].withdrawn.values())
 
-    def advice(events: set[str], at: int, withdrawn_at: int | None = None) -> str:
-        return row(of(B, held, own, Confirmation(frozenset(events), at, withdrawn_at)), "C0020").advice
+    def advice(named: str, at: int, withdrawn_at: int | None = None) -> str:
+        return row(of(B, held, own, Confirmation(frozenset({named}), at, withdrawn_at)), "C0020").advice
 
-    assert advice({BLOCKED}, moment - 1) == CONFIRMED
-    assert advice({BLOCKED}, moment) == LOWER
-    assert advice({BLOCKED}, 0, withdrawn_at=moment) == LOWER
-    assert advice({BLOCKED}, 0, withdrawn_at=moment + 1) == CONFIRMED
-    other = next(event for event, one in own[B].items() if one.case_id != case)
-    assert advice({other, "ev-99999"}, 0) == LOWER
+    assert advice(case, moment - 1) == CONFIRMED
+    assert advice(case, moment) == LOWER
+    assert advice(case, 0, withdrawn_at=moment) == LOWER
+    assert advice(case, 0, withdrawn_at=moment + 1) == CONFIRMED
+    assert advice(next(one.case_id for one in own[B].values() if one.case_id != case), 0) == LOWER
     # A list right after a withdrawal later than every decision: the withdrawal is the moment.
     [(lesson, why)] = held[B].withdrawn.items()
     late = held | {B: dataclasses.replace(held[B], withdrawn={lesson: {**why, "at": _iso(moment + 60)}})}
-    found = of(B, late, own, Confirmation(frozenset({BLOCKED}), moment + 59))
+    found = of(B, late, own, Confirmation(frozenset({case}), moment + 59))
     assert row(found, "C0020").advice == CONFIRMED
 
 
@@ -476,12 +475,22 @@ def test_the_withdrawn_confirmation_itself_does_not_count(
     wrong: Wrong, held: Helds, own: dict[str, dict[str, Own]], said: Says
 ) -> None:
     [mistake] = [one for one in said[B] if one.withdrawn_at is not None]
-    assert (mistake.events, mistake.at, mistake.withdrawn_at) == (
-        frozenset(wrong.event_ids), wrong.confirmed_at, wrong.withdrawn_at,
-    )  # fmt: skip
+    assert (mistake.at, mistake.withdrawn_at) == (wrong.confirmed_at, wrong.withdrawn_at)
     assert all(one.withdrawn_at is None for one in said[A])
-    same = dataclasses.replace(mistake, events=frozenset({BLOCKED}))
+    same = dataclasses.replace(mistake, cases=frozenset({own[B][BLOCKED].case_id}))
     assert row(of(B, held, own, same), "C0020").advice == LOWER
+
+
+def test_any_event_of_the_case_is_enough(done: Run) -> None:
+    """Also one at which nothing was new, so that the detector logged no turn."""
+    result = done.sides[B].result()
+    quiet = next(d for d in result.decisions if d["case_id"] and not d["agent_called"])
+    loose = next(d for d in result.decisions if not d["case_id"])
+    feed = [
+        {"event_ids": [loose["event_id"], quiet["event_id"], "x"], "confirmed_at": 1, "withdrawn_at": None}
+    ]
+    one = dataclasses.replace(result, stats={"feed": feed})
+    assert R.confirmations(one) == (Confirmation(frozenset({quiet["case_id"]}), 1),)
 
 
 def test_the_bank_needs_no_turn_to_know_its_own_confirmation(
@@ -490,11 +499,11 @@ def test_the_bank_needs_no_turn_to_know_its_own_confirmation(
     gone = held | {
         B: dataclasses.replace(held[B], turns=[m for m in held[B].turns if event_of(m) != BLOCKED])
     }
-    one = row(of(B, gone, own, Confirmation(frozenset({BLOCKED}), 0)), "C0020")
+    one = row(of(B, gone, own, Confirmation(frozenset({own[B][BLOCKED].case_id}), 0)), "C0020")
     assert (one.advice, one.by_actions) == (CONFIRMED, LOOK)
     assert run.note(one) == f"on 1 Jan 00:00; {BLOCKED}: {R.NO_TURN}"
     allowed = R.Row("C0001", "case-0001", NOTHING, one.shown, one.looks)
-    assert R._confirmed(allowed, {("C0001", "case-0001"): 1}) == allowed
+    assert R._confirmed(allowed, {"case-0001": 1}) == allowed
 
 
 def test_the_mistake_is_never_a_reason_to_change_a_confirmed_attack() -> None:

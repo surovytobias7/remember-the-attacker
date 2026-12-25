@@ -9,7 +9,7 @@ person's bank signs with its key, and a detector in a process of its own keeps t
 evaluator's view and chosen for the story: a person at a bank does not have it.
 
 **When.** The replay has no clock of a person. The decision has the time of the withdrawal, or of the last
-decision or confirmation that the advice rests on if that is later.
+decision that the advice rests on if that is later.
 """
 
 from __future__ import annotations
@@ -84,8 +84,7 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     [(pattern, why)] = exchange.withdrawn.items()  # the story has one mistake
     decision = D.ADVICE[row.advice] if choice == ADVICE else {RELEASE: D.RELEASE, KEEP: D.KEEP}[choice]
     seen = [why["at"], row.shown.ts, *([row.other.ts] if row.other else [])]
-    at = max(*map(epoch, seen), row.confirmed_at or 0)
-    said = D.sign(exchange, row, pattern, decision, at)
+    said = D.sign(exchange, row, pattern, decision, max(map(epoch, seen)))
     person = MemoryGateway(store, PACKS[name], agent_id=AGENT, run_id=f"{RUNS[name]}-decisions")
     if await D.log(person, *said) is None:
         raise RuntimeError("Meko took no turn, so the decision is not kept")
@@ -95,8 +94,9 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     held = await read_meko(reader, done.public)
     if held is None:
         raise RuntimeError("Meko lists no withdrawals or no turns now, so nothing can be read back")
-    own, runs, mine = case_list(side.pipeline.decisions), {RUNS[name]}, side.result().stats["feed"]
-    [again] = [r for r in review(name, held, own, runs, confirmations(mine)).rows if r.case_id == row.case_id]
+    own, runs = case_list(side.pipeline.decisions), {RUNS[name]}
+    rows = review(name, held, own, runs, confirmations(side.result())).rows
+    [again] = [r for r in rows if r.case_id == row.case_id]
     found = D.read(held.turns, exchange, held.withdrawn, own, runs)
     [decided] = [one for one in found.counted if one.case_id == row.case_id]
     chain = _chain(name, again, decided, held.withdrawn[pattern], exchange.known.get(pattern))
