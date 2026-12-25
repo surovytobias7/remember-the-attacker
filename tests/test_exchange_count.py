@@ -29,7 +29,8 @@ from rta.memory.errors import QuotaExhausted
 
 DOCS = Path(__file__).parents[1] / "docs"
 PAGE = (DOCS / "exchange.md").read_text("utf-8")
-TEXT = " ".join(PAGE.split())
+RECORD = (DOCS / "exchange-record.md").read_text("utf-8")
+TEXT = " ".join((PAGE + RECORD).split())
 COUNTED = json.loads((DOCS / "results" / "exchange.json").read_text("utf-8"))
 TOTAL = {kind: COUNTED["kinds"][kind]["total"] for kind in KINDS}
 NORMAL, NO_REUSE = "normal", "no_reuse"
@@ -346,7 +347,8 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f" {flagged[NO_REUSE][EXCHANGE] - 1} before)",
         f"One way went from 97 to {caught[NORMAL][A_TO_B]} and from 96 to {caught[NORMAL][B_TO_A]}, and"
         f" without reuse from 51 to {caught[NO_REUSE][A_TO_B]} and from 49 to {caught[NO_REUSE][B_TO_A]}",
-        f"the one of the rule below: world {story.SEED}, {story.CAMPAIGN}",
+        f"the one of [the rule](#the-rule-of-the-count): world {story.SEED}, {story.CAMPAIGN}",
+        f"tells, world {story.SEED}, is chosen: only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit",
         f"Only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit, all in the worlds without reuse, and the"
         f" detector misses all {TOTAL[NO_REUSE]['fits_and_missed_alone']} alone",
     ):

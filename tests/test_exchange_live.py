@@ -417,7 +417,9 @@ def test_the_dry_run_says_what_a_live_run_can_spend(frozen, capsys, tmp_path):
 
 
 def test_the_runbook_is_short_and_its_commands_are_the_command_s():
-    book = PAGE.split("**The runbook.**")[1].split("<!-- live-result")[0]
+    record = (Path(__file__).parents[1] / "docs/exchange-record.md").read_text("utf-8")
+    book = record.split("**The runbook.**")[1].split("## Turning it on")[0]
+    assert "(exchange-record.md#before-the-live-run)" in PAGE
     assert len(book.split()) <= 300
     dry, check, confirmed, publish = parsed(book)
     assert (dry.memory, dry.check, dry.live_confirm) == ("live", False, False)

@@ -6,8 +6,8 @@ Criminals who empty one bank account try another customer a week or two later. A
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. If a bank
 switches sharing on, another detector can use them too, after checking each signature.
 
-A shared list could pass on the patterns too. We keep the pattern, the decision it led to and its withdrawal all in
-Meko. So a bank can ask who taught it a block, and whom a mistake touched.
+Meko holds the pattern, the decisions it led to and its withdrawal. So a bank can ask who taught it a block, and whom a
+mistake touched.
 
 **Who it is for:** a bank's fraud analyst, who confirms an attack once and then sees which later cases follow it. In
 2025 the FBI received about 4,700 complaints of account takeover, with $359.7 million in losses
@@ -24,8 +24,7 @@ Our bank is simulated. Except where we say live Meko, everything ran on **FakeMe
    follows four of its six steps: B blocks it 13 minutes before the money leaves.
 4. **Somebody plants a forged pattern** to get a genuine customer blocked. It is unsigned, so B rejects it.
 
-**Without Meko, B never holds or blocks this attack.** It only asks for more proof; we do not count
-whether that stops it.
+**Without Meko, B never holds or blocks this attack.**
 
 ![Detector B without and with Meko](docs/images/ui-second-detector.png)
 
@@ -33,8 +32,8 @@ _One chosen example, fixed rules, not a result._
 
 **The same on live Meko**, in one run on another month, with crews that reuse no identifier: detector B caught **3 of
 6** returning attacks, all help-desk resets; counted offline, none without Meko and one without A's patterns. The
-forged pattern came back in 5 of 5 searches and was rejected each time, by a third detector. All ran in turn in one
-process ([every catch](docs/live-second-detector.md#the-live-result)).
+forged pattern came back in 5 of 5 searches and was rejected each time, by a third detector ([every
+catch](docs/live-second-detector.md#the-live-result)).
 
 ![Meko's portal: a block because the case follows a signed pattern; a pattern without our signature rejected](docs/images/meko-portal.png)
 
@@ -54,19 +53,14 @@ decides](docs/exchange.md#a-person-decides), and the bank keeps the signed decis
 
 In a chosen example with fixed rules the mistake touched five customers. Two are attacks that their bank's analyst has
 confirmed, and two were blocked for other reasons too. One is left: without the mistake this genuine customer would have
-been held, not blocked. In the demo you decide. Such a mistake changed a case in 5 of the 20 months we developed on. In
-three of these the advice was to release the customer with one more proof, and one of them really was under attack.
+been held, not blocked. In the demo you decide. The advice [can be wrong](docs/submission.md#what-meko-adds): in one of
+20 months it was to release, with one more proof, a customer who really was under attack.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
 the detectors wrote to Meko, also on FakeMeko so far. Asked once, in a recorded session, who had taught Bank B a block,
-it named Bank A. It added unasked that one of the two patterns behind the lesson had been withdrawn; the lesson itself
-had not.
-
-Asked once which of Bank B's cases a withdrawn lesson had touched, it advised to lower two blocks to a hold, as code's
-list did then. One was a real attack, which neither said; code's list now keeps that block. Of turns it had not
-seen, it [said too much](docs/investigator.md#a-question-about-several-cases). Both questions were asked before each
-bank had a part of Meko of its own. Code checks that every id it cites came back in a lookup, not that a statement is
-true.
+it named Bank A, and added unasked that one of the two patterns behind the lesson had been withdrawn. Code checks that
+every id it cites came back in a lookup, not that a statement is true. The page shows all five recorded answers, with
+what was wrong in them.
 
 ## Try it
 
@@ -90,7 +84,7 @@ report](docs/shadow.md) for a simulated bank. No real one has used it yet.
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The sharing in the picture is opt-in; our study
-ran one detector. The investigator reads decisions kept whole (`rta exchange --complete-turns`).
+ran one detector.
 
 **For judges, three pages:** [three decisions on live Meko](docs/three-decisions.md), with a miss;
 [two banks that teach each other](docs/exchange.md); [how we use Meko](docs/meko-usage.md).
@@ -130,14 +124,9 @@ genuine customers flagged, of 2,680, on twenty months we developed on (FakeMeko,
 | [Two banks that teach each other](docs/exchange.md), fixed rules | 96 (51) | **100** (55) | 100 (55) |
 | The same banks, attackers reuse no device or payee | 46 (51) | **58** (54) | 59 (54) |
 
-**A plain shared list catches as many attacks,** and it held the signatures too, so for the catches it need not be
-Meko. The list of touched cases and the answer to an analyst need more than patterns: the decisions, wherever a bank
-keeps them.
-
-In the first and the last row nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
-example above; in the first it is all but gone if the detector flags about 4 to 5 times as many genuine customers. Where
-attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko gives an empty detector
-more ([all counts](docs/submission.md#what-meko-adds)).
+**A plain shared list catches as many attacks,** so for the catches it need not be Meko. To find whom a mistake touched,
+a bank needs its decisions too, wherever it keeps them. In the first and the last row nearly all the gain is against one
+attack, the help-desk reset, in which the help desk is tricked ([all counts](docs/submission.md#what-meko-adds)).
 
 ## Limits
 
@@ -150,7 +139,7 @@ more ([all counts](docs/submission.md#what-meko-adds)).
   setting the study does not use, it was 223 ([why](docs/library-ranking.md), [all live
   runs](docs/submission.md#what-ran-on-live-meko)).
 - With or without memory, 8 or 9 of 20 months exceed our 5% limit for false alarms.
-- Without memory, Claude agents caught 75 returning attacks, fixed rules 80.
+- Only a hold or a block counts as a catch. We do not count whether a request for more proof stops an attacker.
 
 ## More
 

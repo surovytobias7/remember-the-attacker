@@ -9,7 +9,8 @@ that they decide the same in two.
 
 **The rule for the case,** written before the question was asked: the block that the story is about. It is
 the first event of the attack :data:`~rta.detect.exchange_story.CAMPAIGN` at which its bank's detector flags
-it. The attack was chosen earlier, by the rule in docs/exchange.md, before there was an investigator for it.
+it. The attack was chosen earlier, by the rule in docs/exchange-record.md, before there was an
+investigator for it.
 
 The investigator reads as somebody of that bank: it holds the two public keys and nothing private.
 
