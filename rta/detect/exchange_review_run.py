@@ -98,15 +98,20 @@ def _said(outcome: Outcome | None, unknown: str) -> str:
     return unknown if outcome is None else f"{DONE[outcome.action]}, {outcome.score}"
 
 
+def beside(row: Row) -> list[str]:
+    """What a person has to know beside the two actions: a decision of which nothing can be said, and a
+    pattern in the same case that was derived from the withdrawn one."""
+    found = [f"{look.event_id}: {look.unsaid}" for look in row.looks if look.unsaid][:1]
+    return [*found, "a pattern derived from it counted, too"] if row.derived else found
+
+
 def note(row: Row) -> str:
-    """What the row's advice rests on beside the two actions, or nothing."""
-    if row.advice == LOOK:
-        unsaid = next((look for look in row.looks if look.unsaid), None)
-        return f"{unsaid.event_id}: {unsaid.unsaid}" if unsaid is not None else ""
-    if row.other is not None:
+    """The same, after the other decision that the advice rests on, if it rests on one."""
+    found = beside(row)
+    if row.other is not None and row.advice != LOOK:
         kept = _said(row.other.without, "")
-        return f"another decision of the case, without the pattern: {kept} on {when(row.other.ts)}"
-    return ""
+        found.insert(0, f"another decision of the case, without the pattern: {kept} on {when(row.other.ts)}")
+    return "; ".join(found)
 
 
 RULE = (
@@ -137,6 +142,8 @@ def lines(found: Reviewed) -> list[str]:
             told.append(f"  left out: {one.left_out} turns that do not fit the bank's own case list")
         if one.lineage_cut:
             told.append(f"  {one.lineage_cut} turns left out parents, so an indirect case may be missing")
+        if one.unread:
+            told.append(f"  {one.unread} conversations could not be read, so an indirect case may be missing")
     listed = {row.customer for one in found.banks.values() for row in one.rows}
     who = ", ".join(sorted(found.genuine & listed)) or "none of them"
     return [*told, "", *RULE, f"Evaluator's view, no part of the advice: genuine are {who}."]

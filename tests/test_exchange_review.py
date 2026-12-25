@@ -145,7 +145,13 @@ def test_a_pattern_derived_from_the_mistake_is_named_for_a_look_only(
     }
     for one in (row for r in found.values() for row in r.indirect):
         assert one.advice == LOOK
+        assert one.derived
         assert all(look.without is None for look in one.looks)
+    # In two cases of the list itself one counted as well, and the list says so.
+    beside = {one.customer for r in found.values() for one in r.rows if one.derived}
+    assert beside == {"C0069", "C0077"}
+    for customer in beside:
+        assert run.note(row(found[A], customer)) == "a pattern derived from it counted, too"
 
 
 def test_where_the_score_is_not_that_of_a_world_without_the_mistake() -> None:
@@ -207,6 +213,11 @@ BLOCKED = "ev-00468"  # C0020 of bank B, whose block would have been a hold
         (sets(record="something else"), R.NOT_READ),
         (sets(signed_patterns=["pattern_id=pattern-1"]), R.NOT_READ),
         (sets(signed_patterns=7), R.NOT_READ),
+        (sets(action=["block"]), R.NOT_READ),
+        (sets(case_id=["case-0001"]), R.NOT_READ),
+        (sets(run_id=["r"]), R.NOT_READ),
+        (sets(score="1" * 5000), R.NOT_READ),
+        (sets(risk_parts=["part=fax risk=40 by=rules"]), R.OTHER_SCORE),
         (sets(exchange="another form"), R.NO_SIGNERS),
         (sets(signed_patterns=[]), R.NO_SIGNERS),
         (lambda m: m.update(metadata=None), R.NOT_READ),
@@ -222,6 +233,23 @@ def test_a_turn_that_does_not_add_up_is_one_to_look_at(
     assert why in run.note(one)
 
 
+@pytest.mark.parametrize("edit", [sets(score=99), sets(action="allow"), sets(step_up_at=10)])
+def test_a_turn_that_does_not_add_up_and_lists_no_pattern_is_not_dropped(
+    held: Held, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None]
+) -> None:
+    """Its customer would be missing in the list, although the turn may have left the pattern out."""
+    touched = {look.event_id for one in of(B, held, own).rows for look in one.looks}
+    plain = next(
+        turn for turn in held.turns
+        if (event_id := json.loads(turn["input"])["event_id"]) in own[B] and event_id not in touched
+        and [o.customer for o in own[B].values()].count(own[B][event_id].customer) == 1
+        and not turn["metadata"].get("confirmed_patterns")
+    )  # fmt: skip
+    event_id = json.loads(plain["input"])["event_id"]
+    one = row(of(B, edited(held, event_id, edit), own), own[B][event_id].customer)
+    assert (one.advice, one.shown.event_id, one.shown.unsaid) == (LOOK, event_id, R.OTHER_SCORE)
+
+
 def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
     held: Held, own: dict[str, dict[str, Own]]
 ) -> None:
@@ -235,6 +263,12 @@ def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
     assert (one.advice, one.shown.unsaid) == (LOOK, R.TWO_TURNS)
     same = edited(held, BLOCKED, lambda m: m.update(message_id="a copy"), keep=True)
     assert row(of(B, same, own), "C0020").advice == LOWER
+    # An unreadable turn that names another run is not the detector's. One that names its run may be damaged.
+    ordinary = edited(held, BLOCKED, sets(record="something else", run_id="an-arm"), keep=True)
+    found = of(B, ordinary, own)
+    assert (row(found, "C0020").advice, found.left_out) == (LOWER, 1)
+    damaged = edited(held, BLOCKED, sets(record="something else"), keep=True)
+    assert row(of(B, damaged, own), "C0020").shown.unsaid == R.TWO_TURNS
 
 
 def test_the_pattern_is_told_by_its_hash_and_not_by_its_name(
@@ -271,6 +305,8 @@ def test_what_is_no_turn_at_all_takes_no_other_turn_with_it(
     junk: list[dict[str, Any]] = [
         {}, {"input": None}, {"input": "[]"}, {"input": '{"event_id": 7}'}, {"input": '{"event_id": "x"}'},
         {"input": '{"event_id": "x"}', "metadata": "{" * 5000},
+        {"input": "{[]: 1}"}, {"input": "[" * 100_000},
+        {"input": '{"event_id": "x"}', "metadata": "[" * 100_000},
     ]  # fmt: skip
     more = dataclasses.replace(held, turns=[*junk, *held.turns])
     assert of(B, more, own) == of(B, held, own)
@@ -285,7 +321,9 @@ def test_a_missing_turn_is_said(held: Held, own: dict[str, dict[str, Own]]) -> N
     assert (one.advice, one.shown.then, one.shown.unsaid) == (LOOK, None, R.NO_TURN)
     assert run.said(one.shown) == ("not known", "cannot be said")
     # Without its first turn, the case of C0069 is still one that was blocked for other reasons.
-    assert row(of(A, left("ev-00516"), own), "C0069").advice == KEEP
+    kept = row(of(A, left("ev-00516"), own), "C0069")
+    assert kept.advice == KEEP
+    assert f"ev-00516: {R.NO_TURN}" in run.note(kept)
     # A decision that no withdrawn pattern touched is one to look at too, once its turn is missing.
     other = next(e for e, o in own[B].items() if o.customer not in {*TOUCHED[B], "C0008", "C0070", "C0126"})
     assert row(of(B, left(other), own), own[B][other].customer).advice in (LOOK, KEEP)
@@ -355,6 +393,10 @@ def test_a_conversation_that_cannot_be_read_leaves_its_decisions_to_look_at(
     assert found is not None
     one = row(of(B, found, own), "C0020")
     assert (one.advice, one.shown.unsaid) == (LOOK, R.NO_TURN)
+    # Also the other bank's list says it: the parents of a pattern may have been there.
+    assert (found.unread, of(A, found, own).unread) == (1, 1)
+    named = run.Reviewed((), {A: of(A, found, own)}, frozenset())
+    assert "  1 conversations could not be read, so an indirect case may be missing" in run.lines(named)
 
 
 def test_only_a_withdrawal_that_its_signer_signed_makes_a_list(held: Held, done: Run) -> None:
@@ -425,11 +467,14 @@ def test_the_page_says_what_was_counted(held: Held, own: dict[str, dict[str, Own
     lists = [of(name, held, own) for name in (A, B)]
     words = {2: "Two", 3: "Three", 5: "five"}
     advice = [row.advice for found in lists for row in found.rows]
+    beside = [row for found in lists for row in found.rows if row.derived]
+    more = words[sum(len(found.indirect) for found in lists)]
     for said in (
         f"In world {story.SEED} the mistake touched {words[len(advice)]} customers",
         f"{words[advice.count(LOWER)]} are blocks that would have been holds",
         f"{words[advice.count(KEEP)]} stay as they are",
-        f"{words[sum(len(found.indirect) for found in lists)].title()} more are only for a look",
+        f"in the cases of {more} more customers, only for a look",
+        f"counted in {words[len(beside)].lower()} of these",
         f"In {one['with_an_action_changed']} of the 20 development worlds",
         f"{one['cases_changed']} of the {one['cases']} cases that it touched",
         f"{one['genuine_cases_changed']} of them of genuine customers",

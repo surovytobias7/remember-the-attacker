@@ -114,7 +114,7 @@ It changes no decision. A turn is not signed, so it is a note of what code saw. 
 
 ## The review list
 
-A withdrawal stops a pattern, but whoever it blocked stays blocked until a person acts. This says whom to look at:
+A withdrawal stops a pattern, but whoever it blocked stays blocked until a person acts. This lists them:
 
 ```sh
 uv run rta exchange --review
@@ -123,18 +123,19 @@ uv run rta exchange --review
 Each bank reads its own complete decision turns from Meko and finds every case in which the withdrawn pattern counted, by
 the pattern's hash. The detector's own code scores these decisions again without it. From the two actions a fixed rule
 advises: release (with or without one more proof), lower to a hold, keep because other reasons are enough, or look again.
-It releases nobody. A turn names no customer, so each bank finds its own in its own case list.
+It releases nobody. A turn names no customer: each bank finds its own in its case list.
 
 **In world 101 the mistake touched five customers.** Two are blocks that would have been holds. Three stay as they are:
-their cases were blocked without it, too. Five more are only for a look: a pattern derived from the mistake counted.
+their cases were blocked without it, too. A pattern derived from the mistake counted in two of these, and in the cases of
+five more customers, only for a look.
 
 **This example is chosen.** In 5 of the 20 development worlds, the same in both kinds, such a mistake changed what a case
 comes to: 6 of the 16 cases that it touched, 4 of them of genuine customers (`--review --count`,
 [numbers](results/exchange-review.json)).
 
 **What it cannot say.** The score is that of a replay without the mistake in 57 of 60 decisions. In the others the search
-would have found another pattern, or no case would have been open. If a turn is missing, doubled or does not add up, the
-list says so. No turn is signed: a forged one can make the advice wrong.
+would have found another pattern, or no case would have been open. The list says if a turn is missing, doubled or
+inconsistent. No turn is signed: a forged one can make the advice wrong.
 
 ## The live run
 
