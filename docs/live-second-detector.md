@@ -2,7 +2,8 @@
 
 On 24 December 2026 one detector learned three attacks and stored them on live Meko as signed patterns. A second one
 started empty and shared only Meko and the signing key with it. It read the patterns there and caught 3 of 6 returning
-attackers before the harm; counted offline, it catches none of them without Meko. Then a pattern was planted that none
+attackers before the harm, and flagged 4 of 134 genuine customers. Counted offline, it catches none of the attackers
+without Meko and flags 3 genuine customers. Then a pattern was planted that none
 of our detectors had signed. Live Meko returned it in 5 of 5 searches, and a third detector rejected it each time.
 
 **What it shows.** Live Meko gave back what one detector had learned, in a form that another one could check and use. And

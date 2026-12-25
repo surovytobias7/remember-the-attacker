@@ -21,8 +21,9 @@ FakeMeko only before. The agents follow fixed rules, so no language model was ca
   ([why](#what-the-numbers-mean)).
 - PostgreSQL beside Meko. The run used no database.
 
-**It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko,
-except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.** How it was prepared, what it
+**It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko
+or calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run and what was, as the
+text says, read by hand from the run's own files.** How it was prepared, what it
 costs, its commands and [what may be said of it](live-showcase-runbook.md#what-may-be-said-afterwards), written before the
 run, are in [the runbook](live-showcase-runbook.md).
 
