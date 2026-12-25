@@ -175,7 +175,7 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         for cutoff in ("80", "72")
     ]
     assert (
-        "in the first it is gone if the detector flags "
+        "in the first it is all but gone if the detector flags "
         f"about {times[0]} to {times[1]} times as many genuine customers"
     ) in README
     assert (
@@ -325,3 +325,43 @@ def test_what_the_investigator_said_of_the_two_banks():
     for page in (README, SUBMISSION):
         assert "unasked that one of the two patterns behind" in page
         assert "had been withdrawn; the lesson itself had not." in page
+
+
+def test_whom_a_withdrawn_mistake_touched():
+    counts = result("exchange-review.json")["kinds"]["normal"]
+    total = counts["total"]
+    (world,) = (world for world in counts["worlds"] if world["seed"] == 101)
+    advice = [case["advice"] for case in world["cases"]]
+    assert sorted(advice) == ["keep: other reasons are enough"] * 3 + ["lower to a hold"] * 2
+    assert (
+        "touched five customers: for two, a hold instead of the block; for three, other reasons are enough."
+        in README
+    )
+    assert (
+        "touched five customers: two blocks would have been holds, three stay for other reasons."
+        in SUBMISSION
+    )
+    changed, worlds = total["with_an_action_changed"], total["worlds"]
+    assert f"Such a mistake changed a case in {changed} of the {worlds} months we developed on." in README
+    assert (
+        f"in {changed} of the {worlds} development worlds such a mistake changed what a case came to, "
+        f"{total['cases_changed']} of {total['cases']} cases, {total['genuine_cases_changed']} of them of "
+        "genuine customers"
+    ) in SUBMISSION
+
+
+def test_the_sample_of_the_shadow_run():
+    report = (ROOT / "rta" / "shadow" / "sample" / "report.md").read_text("utf-8")
+    with_memory, attacks, rules = re.search(
+        r"\*\*With memory, (\d+) of (\d+) attacks .+? with the rules alone, (\d+)\.", report
+    ).groups()
+    held, genuine, without = re.search(
+        r"Genuine customers held or blocked: (\d+) of (\d+) with memory, (\d+) without", report
+    ).groups()
+    assert held == without
+    assert (
+        f"memory holds or blocks {with_memory} of {attacks} attacks before the harm, "
+        f"the rules alone {rules}, and both hold or block {held} of {genuine} genuine customers."
+    ) in SUBMISSION
+    assert "and 6 earlier with it. In 5 of the 6 an identifier of a confirmed attack came back." in report
+    assert "Six cases are stopped earlier, five of them through an identifier" in SUBMISSION

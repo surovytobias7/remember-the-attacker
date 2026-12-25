@@ -4,7 +4,7 @@
 
 Criminals who empty one bank account try another customer a week or two later. A detector without memory starts from
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. If a bank
-switches sharing on, another detector can use them too, check whose signature each has, and drop one that was withdrawn.
+switches sharing on, another detector can use them too, after checking each signature.
 
 **Who it is for:** a bank's fraud analyst, who confirms an attack once and then sees which later cases follow it. In
 2025 the FBI received about 4,700 complaints of account takeover, with $359.7 million in losses
@@ -41,9 +41,13 @@ the torn edges, account details hidden; dark bars and outlines are ours._
 ## Two banks that teach each other
 
 What one bank's analyst confirms, the other bank's detector can use, and the other way round ([how](docs/exchange.md);
-opt-in, on FakeMeko so far). Each bank signs with its own key. Meko holds how an attack went, never whose account it
-was. An analyst who was wrong withdraws the confirmation; once Meko holds the withdrawal, both detectors stop using the
-pattern.
+opt-in, on FakeMeko so far). Each bank signs with its own key. An analyst who was wrong withdraws the confirmation; once
+Meko holds the withdrawal, both detectors stop using the pattern.
+
+**A withdrawal frees nobody who is already blocked,** so each bank also gets [a list of its cases that the mistake
+touched](docs/exchange.md#the-review-list), scored again without it, with advice. A person decides. In one chosen
+example it touched five customers: for two, a hold instead of the block; for three, other reasons are enough. Such a
+mistake changed a case in 5 of the 20 months we developed on.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
 the detectors wrote to the shared memory, also on FakeMeko so far. Asked once, in a recorded session, who had taught
@@ -62,6 +66,9 @@ uv run --extra ui rta demo      # opens http://127.0.0.1:8501
 
 In the tab **Why Meko?** press **Start detector B**. The switch **Recorded on live Meko** at the top of the tab shows
 what happened there on 24 December. Then open **Two banks** and **Ask why**.
+
+A bank can try the detector on its own past events, with nobody blocked: `uv run rta shadow --sample` writes such a
+[report](docs/shadow.md) for a simulated bank. No real one has used it yet.
 
 ## How it works
 
@@ -118,11 +125,11 @@ genuine customers flagged, of 2,680, on twenty months we developed on (FakeMeko,
 | The same banks, attackers reuse no device or payee | 46 (51) | **58** (53) | 59 (54) |
 
 **A plain shared list catches as many attacks,** and it held the signatures too, so for the catches it need not be
-Meko. We use Meko so that the decisions and their reasons can live beside the patterns, where an analyst's agent can
-read them.
+Meko. We use Meko so that the decisions and their reasons can live beside the patterns. The list of touched cases and
+the answer to an analyst come from those, not from a list of patterns.
 
 In the first and the last row nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
-example above; in the first it is gone if the detector flags about 4 to 5 times as many genuine customers. Where
+example above; in the first it is all but gone if the detector flags about 4 to 5 times as many genuine customers. Where
 attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko catches more: 97 of
 120, against 71 with the patterns (the empty detector, fixed rules; [all counts](docs/submission.md#what-meko-adds)).
 
