@@ -1,9 +1,11 @@
-"""Record the silent draft of the demo video from ``docs/video-script.md``.
+"""Shared browser and encoding helpers. For the current cut see demo_cut.py.
+
+Record the archived draft of the demo video from ``docs/video-script-archive.md``.
 
 Playwright, the browser and ffmpeg are not dependencies of the project, so ``uv`` adds them for the run::
 
     uv run --with playwright playwright install chromium-headless-shell    # once
-    uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_demo.py
+    uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_demo.py --archive
 
 It writes to ``--out`` (default ``data/generated/demo-video``, ignored by git):
 
@@ -52,7 +54,7 @@ if TYPE_CHECKING:
     from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "docs" / "video-script.md"
+SCRIPT = ROOT / "docs" / "video-script-archive.md"
 # The pages that the figures of the study, the test without identifiers and the Meko card come from.
 SOURCES = {
     "results": ROOT / "docs" / "results.md",
@@ -173,7 +175,7 @@ SLOT = 11  # the shot that pictures of Meko's portal can take
 
 
 def parse_script(text: str, portal: bool = False) -> Script:
-    """The shots, captions and cards of ``docs/video-script.md``; an error when it is not consistent.
+    """The shots, captions and cards of ``docs/video-script-archive.md``; an error when it is not consistent.
     With ``portal``, the slot has the narration and the caption for pictures of Meko's portal."""
     flat = re.sub(r"\s+", " ", text)
     captions = {}
@@ -1487,7 +1489,7 @@ def _ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def _encoder(captioned: Path, clean: Path, frame: Frame) -> subprocess.Popen[bytes]:
+def _encoder(captioned: Path, clean: Path, frame: Frame, fps: int = FPS) -> subprocess.Popen[bytes]:
     """One ffmpeg for both videos. Each picture it gets has two bands below the demo: first the one
     without the subtitle, then the one with it."""
     w, tags = frame.width, "color_primaries=bt709:color_trc=bt709:colorspace=bt709"
@@ -1503,7 +1505,7 @@ def _encoder(captioned: Path, clean: Path, frame: Frame) -> subprocess.Popen[byt
     return subprocess.Popen(  # noqa: S603 - the ffmpeg of imageio-ffmpeg
         [_ffmpeg(), "-nostdin", "-y", "-loglevel", "error", "-filter_complex_threads", "1",
          "-thread_queue_size", "2", "-f", "rawvideo", "-pix_fmt", "rgb24",
-         "-s", f"{w}x{frame.height + frame.band}", "-r", str(FPS), "-i", "-", "-filter_complex", graph,
+         "-s", f"{w}x{frame.height + frame.band}", "-r", str(fps), "-i", "-", "-filter_complex", graph,
          "-map", "[captioned]", *h264, str(captioned), "-map", "[clean]", *h264, str(clean)],
         stdin=subprocess.PIPE,
     )  # fmt: skip
@@ -1819,4 +1821,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--archive" in sys.argv:
+        sys.argv.remove("--archive")
+        main()
+    else:
+        import demo_cut
+
+        demo_cut.main()
