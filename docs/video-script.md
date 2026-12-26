@@ -97,7 +97,7 @@ The two cropped portal pictures appear inside the recorded tab.
 
 [Recorded investigator session](investigator.md), question four.
 
-5 | ask | The difference is what we can ask afterwards. Why was this customer blocked?
+5 | ask | We can also ask questions afterwards. Why was this customer blocked?
 
 5 | answer | Who taught us that? A Claude agent chose what to look up.
 
@@ -119,9 +119,18 @@ The [recorded steps](https://surovytobias7.github.io/remember-the-attacker/demo/
 
 7 | try | Try the recorded demo, or run it from the repository. Which decision would you make?
 
+## One more sentence after the January run
+
+The replication planned for January 2027 has a [separate runbook](live-january.md).
+Once [results](results.md) report what finished, add one cue after the study comparison
+and before the invitation. Name the completed worlds and any worse outcome. Label that cue
+as a separate live run, update the duration test and regenerate both films and subtitles.
+The two-bank recording has its own evidence and can be replaced independently.
+
 ## The slot for pictures of Meko's portal
 
-The current film shows two crops from the live tab, with the datapack breadcrumb omitted.
-The publishing checklist's Meko card and shot 10 refer to the
-[archived cut](video-script-archive.md#the-slot-for-pictures-of-mekos-portal).
-Run that version only with `--archive`. Its statistics cards are absent from this cut.
+[The Meko card and shot 10 do change](video-script-archive.md#the-slot-for-pictures-of-mekos-portal)
+in the archived version referenced by the publishing checklist. Use `--archive` for that version.
+
+The current film uses two crops from the live tab. A gap marks the omitted datapack breadcrumb.
+There is no Meko card to update in this cut.

@@ -282,7 +282,7 @@ same memories as FakeMeko, that the study used it, or what it costs.
 
 ## One more sentence after the January run
 
-A replication on live Meko, study worlds 3-5, is planned for January 2027 ([runbook](live-january.md)).
+See the [January replication runbook](live-january.md) for study worlds 3-5.
 The video does not mention it, because that sentence would be out of date when the video is watched. When
 [`docs/results.md`](results.md) has the outcome, one sentence can follow at the very end of shot 10, after
 "a load test on Postgres.":

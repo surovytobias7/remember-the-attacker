@@ -149,9 +149,9 @@ def content(view, work):
         if view in ("portal", "unsigned"):
             # Keep the masthead but omit the breadcrumb with the datapack identifier.
             logo = source.crop(tuple(n * scale for n in (790, 442, 1358, 491)))
-            joined = Image.new("RGB", (pic.width, pic.height + logo.height), "white")
+            joined = Image.new("RGB", (pic.width, pic.height + logo.height + 8 * scale), "#d8dfe9")
             joined.paste(logo)
-            joined.paste(pic, (0, logo.height))
+            joined.paste(pic, (0, logo.height + 8 * scale))
             pic = joined
     data = io.BytesIO()
     pic.save(data, format="PNG")
@@ -253,7 +253,7 @@ FOCUS = {
     "fake": [(392, 502, 490, 540)],
     "rejected": [(790, 619, 1358, 672)],
     "live": [(490, 239, 663, 277), (380, 290, 1350, 345)],
-    "miss": [(382, 360, 679, 391)],
+    "miss": [(382, 360, 663, 391)],
     "late": [(378, 676, 763, 735)],
     "mistake": [(1138, 285, 1305, 333)],
     "rows": [(380, 585, 1359, 668), (380, 506, 1359, 585)],
