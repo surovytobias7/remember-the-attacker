@@ -117,3 +117,39 @@ def test_the_script_names_the_buttons_and_the_folds_that_the_recorder_presses() 
         f'"{R.PICKER}"',
     ):
         assert pressed in script
+
+
+def test_each_press_has_a_visible_down_frame_and_changes_the_page():
+    from collections import Counter
+
+    pytest.importorskip("PIL")
+    from scripts import demo_cut as cut
+    from scripts.demo_motion import Film
+
+    class ClickLog(Film):
+        def __init__(self):
+            self.presses = []
+
+        def page(self, view, name, rect, press=None, age=-1):
+            if press and age >= 1.48:
+                self.presses.append(press)
+            return name
+
+        def portal(self, view, t):
+            return view
+
+    film = ClickLog()
+    pending = None
+    for _, view, elapsed, t in cut.samples(cut.cues(), "video"):
+        if 40 <= t < 183:
+            before = len(film.presses)
+            page = film.picture(view, elapsed)
+            if len(film.presses) > before:
+                pending = film.presses[-1]
+            elif pending:
+                assert page == pending
+                pending = None
+    assert pending is None
+    expected = [name for steps in cut.STEPS.values() for name, click, _ in steps if click]
+    assert list(dict.fromkeys(film.presses)) == expected
+    assert min(Counter(film.presses).values()) >= 7

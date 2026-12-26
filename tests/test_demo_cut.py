@@ -69,30 +69,3 @@ def test_clicks_match_the_demo():
         two_banks.choices(two_banks.tell())[two_banks.RELEASE],
         two_banks.CONFIRM,
     ]
-
-
-def test_each_press_has_a_visible_down_frame_and_changes_the_page():
-    import pytest
-
-    pytest.importorskip("PIL")
-    from scripts.demo_motion import Film
-
-    class ClickLog(Film):
-        def __init__(self):
-            self.presses = []
-
-        def page(self, view, name, rect, press=None, age=-1):
-            if press and age >= 1.48:
-                self.presses.append(press)
-            return name
-
-        def portal(self, view, t):
-            return view
-
-    film = ClickLog()
-    for _, view, elapsed, t in cut.samples(cut.cues(), "video"):
-        if 40 <= t < 183:
-            film.picture(view, elapsed)
-    expected = [name for steps in cut.STEPS.values() for name, click, _ in steps if click]
-    assert list(dict.fromkeys(film.presses)) == expected
-    assert min(Counter(film.presses).values()) >= 7
