@@ -6,6 +6,7 @@ import argparse
 import base64
 import html
 import io
+import json
 import re
 import tempfile
 from pathlib import Path
@@ -17,7 +18,7 @@ else:
 
 SCRIPT = r.ROOT / "docs/video-script.md"
 FRAME = r.Frame(demo=920, band=160)
-FPS = 12
+FPS = 30
 
 # Each chapter starts from its own tab. These are local Streamlit steps, including the saved live run.
 STEPS = {
@@ -94,6 +95,7 @@ def subtitles(track):
 def capture(browser, url, work):
     from urllib.parse import quote
 
+    presses = {}
     for tab, steps in STEPS.items():
         page = browser.page(1440, 900, 2)
         page.goto(url + "/?tab=" + quote(tab))
@@ -105,7 +107,16 @@ def capture(browser, url, work):
         )
         for name, click, wait in steps:
             if click:
-                page.get_by_text(click, exact=True).first.click()
+                target = page.get_by_text(click, exact=True).first
+                box = target.bounding_box()
+                x = box["x"] + box["width"] / 2
+                y = box["y"] + box["height"] / 2
+                presses[name] = [x, y]
+                page.mouse.move(x, y, steps=20)
+                page.mouse.down()
+                page.screenshot(path=work / f"press-{name}.png", full_page=True)
+                page.mouse.up()
+                page.mouse.move(10, 10)
             page.get_by_text(wait).first.wait_for()
             if name in ("live", "forged"):
                 page.locator('[data-testid="stImage"] img').first.wait_for()
@@ -113,29 +124,20 @@ def capture(browser, url, work):
             r._settle(page)
             page.screenshot(path=work / f"{name}.png", full_page=True)
         page.close()
+    (work / "clicks.json").write_text(json.dumps(presses), encoding="utf-8")
 
 
-def study(view):
+def study_counts():
     rows = (r.ROOT / "README.md").read_text(encoding="utf-8").replace("**", "").splitlines()
     start = rows.index("| | With memory | Without memory |")
-    table = ""
-    for i in (0, 2, 4):
-        cells = rows[start + i].strip("|").split("|")
-        active = (view == "returning" and i == 2) or (view == "new" and i == 4)
-        table += (
-            f'<tr class="{"focus" if active else ""}">'
-            + "".join(f"<td>{html.escape(c)}</td>" for c in cells)
-            + "</tr>"
-        )
-    return f"""<section><h1>Does remembering help?</h1><table>{table}</table>
-    <p>In time = before the money left or the customer was locked out.</p></section>"""
+    return [[(int(a), int(b)) for a, b in re.findall(r"(\d+) of (\d+)", rows[start + i])] for i in (2, 4)]
 
 
 def content(view, work):
     from PIL import Image
 
     if view in STUDY:
-        return study(view)
+        return ""
     if view == "try":
         return """<section><h1>Remember the Attacker</h1>
         <p>Click through the recorded steps</p>
@@ -192,11 +194,6 @@ img{width:1740px;height:716px;object-fit:contain}
 section{width:1570px;font-size:46px}
 h1{font-size:80px;margin:0 0 25px;letter-spacing:-2px}
 p{margin:28px 0 0;color:#516078;font-size:38px}
-table{font:inherit;width:100%;border-collapse:collapse;font-weight:600}
-td{padding:28px 20px;border-bottom:2px solid #dce1ea}
-td+td{text-align:center;white-space:nowrap}
-tr:first-child{color:#516078;font-size:37px}
-.focus{background:#ffeadc;color:#8f350b}
 strong{font-size:55px;color:#1357a4}
 footer{height:160px;background:#112139;color:white;font-size:46px;line-height:1.16;
 display:grid;place-items:center;text-align:center;padding:0 160px;text-wrap:balance}
@@ -204,8 +201,6 @@ display:grid;place-items:center;text-align:center;padding:0 160px;text-wrap:bala
 
 
 def render(browser, work, track):
-    from PIL import Image
-
     for view in dict.fromkeys(v for _, v, _ in track):
         title, note = chapter(view)
         body = f"""<style>{STYLE}</style><main><nav><b>{title}</b>{note}</nav>
@@ -214,18 +209,47 @@ def render(browser, work, track):
     for i, line in enumerate(["", *(line for _, _, line in track)]):
         body = f"<style>{STYLE}</style><footer>{html.escape(line)}</footer>"
         (work / f"band-{i}.png").write_bytes(browser.html(body, 1920, "footer"))
-    pictures = []
-    seen = {}
-    t = 0
+    if __package__:
+        from .demo_motion import Film
+    else:
+        from demo_motion import Film
+    return Film(work, study_counts())
+
+
+def samples(track, mode):
+    elapsed = 0
+    start = 0
+    previous = None
     for i, (seconds, view, _) in enumerate(track, 1):
-        frame = Image.new("RGB", (1920, 1080))
-        frame.paste(Image.open(work / f"frame-{view}.png"))
-        frame.paste(Image.open(work / f"band-{i}.png"), (0, 920))
-        outline(frame, focus_box(view, seen.get(view, 0)))
-        seen[view] = seen.get(view, 0) + 1
-        pictures.append((view, t, frame.resize((640, 360))))
-        t += seconds
-    return pictures
+        if previous != view:
+            elapsed = 0
+        previous = view
+        if mode == "preview":
+            times = (0, seconds / 2, seconds - 3 / FPS)
+        elif mode == "minute":
+            times = range(start % 2, min(seconds, 60 - start), 2)
+        else:
+            times = (k / FPS for k in range(seconds * FPS))
+        for t in times:
+            yield i, view, elapsed + t, start + t
+        elapsed += seconds
+        start += seconds
+
+
+def frames(film, track, mode):
+    from PIL import Image
+
+    for i, view, elapsed, t in samples(track, mode):
+        frame = Image.new("RGB", (1920, 1240 if mode == "video" else 1080))
+        frame.paste(film.picture(view, elapsed))
+        if mode == "video":
+            frame.paste(film.image("band-0"), (0, 920))
+        frame.paste(film.image(f"band-{i}"), (0, frame.height - 160))
+        yield view, t, frame
+
+
+def previews(film, track, mode):
+    return [(v, t, f.resize((640, 360))) for v, t, f in frames(film, track, mode)]
 
 
 def gif(work, path):
@@ -237,41 +261,28 @@ def gif(work, path):
         frame = Image.open(work / f"frame-{view}.png").convert("RGB")
         frames.append(frame)
         marked = frame.copy()
-        outline(marked, focus_box(view, 1 if view == "start" else 0))
+        outline(marked, focus_box(view))
         frames.append(marked)
         durations.extend([1200, seconds * 1000 - 1200])
     frames[0].save(path, save_all=True, append_images=frames[1:], loop=0, duration=durations)
 
 
-# One outline at a time, in page coordinates. Each entry follows a spoken cue.
-FOCUS = {
-    "attack": [(380, 300, 555, 334), (875, 300, 1250, 334)],
-    "timeline": [(930, 542, 1060, 582), (930, 486, 1060, 530)],
-    "start": [None, (380, 290, 696, 366), (712, 290, 1028, 366), (1140, 394, 1262, 438)],
-    "catch": [(1044, 290, 1360, 366)],
-    "match": [(992, 582, 1345, 668)],
-    "fake": [(392, 502, 490, 540)],
-    "rejected": [(790, 619, 1358, 672)],
-    "live": [(490, 239, 663, 277), (380, 290, 1350, 345)],
-    "miss": [(382, 360, 663, 391)],
-    "late": [(378, 676, 763, 735)],
-    "mistake": [(1138, 285, 1305, 333)],
-    "rows": [(380, 585, 1359, 668), (380, 506, 1359, 585)],
-    "choice": [(711, 348, 1028, 389)],
-    "decision": [(1126, 389, 1359, 559), None],
-    "warning": [(784, 736, 1358, 823), None],
+# Static highlights belong only to the short GIF.
+GIF_FOCUS = {
+    "start": (380, 290, 696, 366),
+    "catch": (1044, 290, 1360, 366),
+    "match": (992, 582, 1345, 668),
+    "fake": (392, 502, 490, 540),
 }
 
 
-def focus_box(view, index):
-    if view not in FOCUS or not (box := FOCUS[view][index]):
-        return None
+def focus_box(view):
     _, left, top, right, bottom = VIEWS[view]
     scale = min(1740 / (right - left), 716 / (bottom - top))
     return tuple(
         round(center + (point - mid) * scale)
         for point, mid, center in zip(
-            box, [(left + right) / 2, (top + bottom) / 2] * 2, [960, 496] * 2, strict=True
+            GIF_FOCUS[view], [(left + right) / 2, (top + bottom) / 2] * 2, [960, 496] * 2, strict=True
         )
     )
 
@@ -286,31 +297,11 @@ def outline(frame, box, gap=0):
         )
 
 
-def encode(work, new, track):
-    from PIL import Image, ImageDraw
-
+def encode(film, new, track):
     process = r._encoder(new / "demo-captioned.mp4", new / "demo-clean.mp4", FRAME, FPS)
-    frame = Image.new("RGB", (1920, 1240))
-    frame.paste(Image.open(work / "band-0.png"), (0, 920))
-    total = sum(s for s, _, _ in track) * FPS
-    tick = 0
-    seen = {}
     with process, process.stdin as pipe:
-        for i, (seconds, view, _) in enumerate(track, 1):
-            still = Image.open(work / f"frame-{view}.png").convert("RGB")
-            frame.paste(still)
-            frame.paste(Image.open(work / f"band-{i}.png"), (0, 1080))
-            draw = ImageDraw.Draw(frame)
-            index = seen.get(view, 0)
-            seen[view] = index + 1
-            box = focus_box(view, index)
-            for k in range(seconds * FPS):
-                if box and k < FPS:
-                    frame.paste(still)
-                    outline(frame, box, round(16 * (1 - k / FPS) ** 3))
-                tick += 1
-                draw.rectangle((0, 912, 1920 * tick // total, 919), fill="#ed6635")
-                pipe.write(frame.tobytes())
+        for _, _, frame in frames(film, track, "video"):
+            pipe.write(frame.tobytes())
     if process.returncode:
         raise SystemExit("ffmpeg failed")
 
@@ -336,11 +327,12 @@ def main():
             browser.check_fonts()
             with r.running_demo(runs, work) as url:
                 capture(browser, url, work)
-            pictures = render(browser, work, track)
+            film = render(browser, work, track)
             browser.chromium.close()
-        r.contact_sheet(pictures, new / "contact-sheet.jpg")
+        r.contact_sheet(previews(film, track, "preview"), new / "contact-sheet.jpg")
+        r.contact_sheet(previews(film, track, "minute"), new / "first-minute.jpg")
         if not args.preview:
-            encode(work, new, track)
+            encode(film, new, track)
             (new / "demo.srt").write_text("".join(subtitles(track)), encoding="utf-8")
         if args.gif:
             gif(work, work / "demo.gif")

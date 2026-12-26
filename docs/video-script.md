@@ -11,9 +11,15 @@ uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_
 
 Use `--fonts DIR` for Noto Color Emoji and Noto Sans Symbols 2 on Linux and `--out DIR` to
 change the destination from `data/generated/demo-video`. Review the contact sheet after any UI change.
-The old cut interrupted the attack with a bar chart, panned across dense traces and repeated
-the results. Here each cut follows one question. The two banks have their own capture and cue
-block so a later recording can replace just that section.
+The recorder makes a 30 fps film and two contact sheets. `first-minute.jpg` samples every two
+seconds. The other sheet shows the start, middle and end of each cue. The camera follows the
+real clicks on a 1440 × 900 local page. The pointer travels to the measured click position and
+the pressed frame comes from Chromium. Browser wait time is cut out.
+
+The opening draws the times and scores from the W2-05 replay. The lower track stops at the
+block. The diagram at 0:27 illustrates the handover before we press Start detector B.
+The two banks have their own capture and cue block from 1:42 to 2:41. The study bars show
+the share caught in time within each group. Each full track represents 100% of that group.
 
 ## A returning crew
 
