@@ -20,6 +20,18 @@ def test_the_lines_and_their_times_are_those_of_the_voice_track():
     assert "3 minutes 30 seconds" in PAGE
 
 
+def test_each_part_has_its_own_lines():
+    script = cut.SCRIPT.read_text(encoding="utf-8")
+    parts = [part.split("\n", 1) for part in re.split(r"^## ", script, flags=re.M)[1:]]
+    wanted = [(name, re.findall(r"^\d+ \| \w+ \| (.+)$", text, re.M)) for name, text in parts]
+    found = [
+        (html.unescape(name), [html.unescape(line) for line in re.findall(r"<span>(.*?)</span>", text)])
+        for name, text in re.findall(r"<h3>(.*?)</h3>(.*?)</ol>", PAGE, re.S)
+    ]
+    assert found == wanted
+    assert len(found) == 5
+
+
 def test_the_page_loads_only_its_own_files():
     loaded = re.findall(r'(?:src|poster)="([^"]+)"', PAGE)
     assert sorted(set(loaded)) == ["poster.jpg", "remember-the-attacker.mp4"]

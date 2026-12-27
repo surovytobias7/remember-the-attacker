@@ -424,7 +424,8 @@ The first `uv` command downloads the packages and, if it is missing, Python 3.13
 The walkthrough command writes three decision traces to `data/generated/walkthroughs/`; the first is the
 decision above. The [demo](ui.md) shows waves 1 and 2 of one development world; the recorded
 steps of two of its tabs also open [in the browser](https://surovytobias7.github.io/remember-the-attacker/demo/):
-world 105 under "Why Meko?" and world 101 under "Two banks".
+world 105 under "Why Meko?", with the recording of world 100 on live Meko behind its switch, and world 101 under
+"Two banks".
 The [demo video](https://surovytobias7.github.io/remember-the-attacker/video/) follows
 [`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
 Meko, AMP or model.
