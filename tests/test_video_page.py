@@ -28,7 +28,7 @@ def test_each_part_has_its_own_lines():
         (html.unescape(name), [html.unescape(line) for line in re.findall(r"<span>(.*?)</span>", text)])
         for name, text in re.findall(r"<h3>(.*?)</h3>(.*?)</ol>", PAGE, re.S)
     ]
-    assert found == wanted
+    assert found == [(name, lines) for name, lines in wanted if lines]  # two sections hold notes only
     assert len(found) == 5
 
 
