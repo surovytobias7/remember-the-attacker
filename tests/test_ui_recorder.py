@@ -124,14 +124,14 @@ def test_each_press_has_a_visible_down_frame_and_changes_the_page():
 
     pytest.importorskip("PIL")
     from scripts import demo_cut as cut
-    from scripts.demo_motion import Film
+    from scripts.demo_motion import DOWN, Film
 
     class ClickLog(Film):
         def __init__(self):
             self.presses = []
 
-        def page(self, view, name, rect, press=None, age=-1):
-            if press and age >= 1.48:
+        def page(self, view, name, rect, press=None, age=-1, **_kwargs):
+            if press and age >= DOWN:
                 self.presses.append(press)
             return name
 

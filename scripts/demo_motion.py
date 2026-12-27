@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import itertools
 import json
 from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
 NAVY = "#0b1c32"
-INK = "#122846"
+ORANGE = "#ee671f"
 PALE = "#b8cce1"
 BLUE = "#79bcff"
 GOLD = "#ffae6c"
@@ -113,7 +112,7 @@ def opening(t, rows):
                 label(d, x, y, str(score), 42, NAVY, center=True)
     if t >= 13.3:
         label(d, 1720, 680, "Never flagged", 34, BLUE, center=True)
-    if t >= 14:
+    if t >= 16:
         label(d, 1720, 750, "BLOCKED", 45, GOLD, center=True)
         label(d, 1720, 810, "13 min early", 35, GOLD, center=True)
     return screen
@@ -185,112 +184,34 @@ def results(t, counts):
     return screen
 
 
-# Each camera target is the rectangle to keep in view, in CSS pixels. Times are local to
-# a run of cues on a single page. Pauses between moves leave the text readable.
-START = (372, 283, 1368, 596)
-CATCH = (372, 284, 1368, 546)
-BANKS = (372, 258, 1368, 612)
-LIST = (372, 258, 1368, 674)
-CHOICE = (372, 258, 1368, 510)
-DECISION = (372, 258, 1368, 567)
-LIVE = (372, 230, 1368, 437)
-
-# (seconds, target). Interpolate the previous framing into each new one.
-PATHS = {
-    "attack": [(0, (372, 267, 1368, 410)), (2.6, (372, 267, 1368, 725))],
-    "start": [(0, START), (2.6, (372, 283, 1035, 373))],
-    "catch": [
-        (0, CATCH),
-        (3, (1035, 284, 1366, 373)),
-        (5.2, (1035, 284, 1366, 373)),
-        (7, (979, 544, 1368, 666)),
-        (9, (979, 544, 1368, 666)),
-        (9.8, CATCH),
-    ],
-    "fake": [
-        (0, (372, 391, 1368, 781)),
-        (2.6, (372, 458, 762, 678)),
-        (5, (372, 458, 762, 678)),
-        (6.2, (781, 455, 1368, 675)),
-        (8.2, (781, 455, 1368, 675)),
-        (9.2, (372, 230, 694, 282)),
-    ],
-    "live": [(0, LIVE), (2.5, (372, 230, 690, 284)), (5, (372, 230, 690, 284)), (7.7, (372, 284, 1368, 437))],
-    "forged": [(0, LIVE), (2.1, (372, 346, 1123, 437))],
-    "miss": [
-        (0, (372, 350, 1368, 755)),
-        (1.25, (372, 352, 1130, 456)),
-        (5, (372, 352, 1130, 456)),
-        (7.8, (372, 616, 783, 755)),
-    ],
-    "banks": [
-        (0, BANKS),
-        (2.4, (372, 342, 1368, 486)),
-        (5, (372, 342, 1368, 486)),
-        (6, (704, 341, 1038, 485)),
-        (8, (704, 341, 1038, 485)),
-        (8.9, BANKS),
-    ],
-    "mistake": [
-        (0, (372, 260, 1368, 596)),
-        (2.4, (372, 354, 1120, 586)),
-        (4.5, (372, 354, 1120, 586)),
-        (5.4, (372, 260, 1368, 596)),
-    ],
-    "list": [
-        (0, (372, 260, 1368, 403)),
-        (2, (372, 260, 1368, 403)),
-        (4, LIST),
-        (10, LIST),
-        (12.5, (372, 438, 1246, 670)),
-        (15, (372, 438, 1246, 670)),
-        (17.6, CHOICE),
-    ],
-    "decision": [(0, (870, 382, 1368, 568)), (2, (870, 382, 1368, 568)), (4.6, DECISION)],
-    "end": [
-        (0, (372, 260, 1368, 654)),
-        (3, (870, 357, 1368, 452)),
-        (6, (870, 357, 1368, 452)),
-        (8.5, (372, 260, 1368, 654)),
-    ],
-    "ask": [
-        (0, (372, 262, 1368, 455)),
-        (2.6, (372, 327, 1368, 388)),
-        (5, (372, 327, 1368, 388)),
-        (7.6, (780, 462, 1368, 730)),
-        (10, (780, 462, 1368, 730)),
-        (13, (780, 668, 1368, 845)),
-        (17, (780, 668, 1368, 845)),
-        (20, (780, 736, 1368, 933)),
-    ],
-}
-
-
-def mix(a, b, p):
-    return tuple(x + (y - x) * p for x, y in zip(a, b, strict=True))
-
-
-def camera(path, t):
-    for (start, a), (end, b) in itertools.pairwise(path):
-        if t <= end:
-            return mix(a, b, ease((t - start) / (end - start)))
-    return path[-1][1]
+# Resting frames are bounded by whitespace between complete elements, in CSS pixels.
+# The same frame stays up across successive cues when only the outline changes.
+START = (369, 282, 1371, 654)
+CATCH = (369, 182, 1371, 546)
+LIVE = (369, 135, 1371, 435)
+BANKS = (369, 211, 1371, 621)
+LIST = (369, 256, 1371, 679)
+DECISION = (369, 256, 1371, 646)
+END = (369, 256, 1371, 664)
+DOWN = 1.05
+PRESS = 1.32
 
 
 def pointer(draw, x, y, age):
     if age < 0:
         return
-    p = ease(age / 1.26)
+    p = ease(age / 0.94)
     x += (-330 if x > 960 else 330) * (1 - p)
     y += 105 * (1 - p) + 50 * 4 * p * (1 - p)
-    if age >= 1.48:
-        radius = 18 + 100 * (age - 1.48)
-        draw.ellipse((x - radius, y - radius, x + radius, y + radius), outline="#ed6635", width=7)
+    if age >= DOWN:
+        radius = 28 + 170 * (age - DOWN)
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), outline=ORANGE, width=9)
     points = [
-        (x + u, y + v) for u, v in [(0, 0), (4, 61), (19, 46), (33, 74), (46, 67), (32, 41), (54, 40), (0, 0)]
+        (x + 1.55 * u, y + 1.55 * v)
+        for u, v in [(0, 0), (4, 61), (19, 46), (33, 74), (46, 67), (32, 41), (54, 40), (0, 0)]
     ]
     draw.polygon(points, fill="#0b1528")
-    draw.line(points, fill="white", width=4, joint="curve")
+    draw.line(points, fill="white", width=6, joint="curve")
 
 
 class Film:
@@ -305,85 +226,146 @@ class Film:
         with Image.open(self.work / f"{name}.png") as image:
             return image.convert("RGB")
 
-    def page(self, view, name, rect, press=None, age=-1):
-        frame = self.image("frame-" + view).copy()
-        d = ImageDraw.Draw(frame)
-        d.rectangle((58, 135, 1862, 853), fill="white")
+    def stage(self, view):
+        if __package__:
+            from .demo_cut import chapter
+        else:
+            from demo_cut import chapter
+        title, note = chapter(view)
+        return panel(title, note.replace("   ·   ", "   /   "))
+
+    def page(self, view, name, rect, press=None, age=-1, *, marks=()):
+        frame, d = self.stage(view)
         left, top, right, bottom = rect
-        scale = min(1760 / (right - left), 708 / (bottom - top))
-        cx, cy = (left + right) / 2, (top + bottom) / 2
-        image = self.image("press-" + press if press and age >= 1.48 else name)
-        # Pad beyond the main column with white, never the sidebar or portal breadcrumb.
-        limit = 437 if name in ("live", "forged") else image.height / 2
-        x1, y1 = left, top
-        x2, y2 = right, min(limit, bottom)
-        x, y = round(960 + (x1 - cx) * scale), round(496 + (y1 - cy) * scale)
-        size = round((x2 - x1) * scale), round((y2 - y1) * scale)
+        if name in ("live", "forged") and bottom > 437:
+            raise ValueError("Keep the portal breadcrumb outside the frame")
+        image = self.image("press-" + press if press and age >= DOWN else name)
+        scale = min(1816 / (right - left), 712 / (bottom - top))
+        width, height = round((right - left) * scale), round((bottom - top) * scale)
+        x, y = 960 - width // 2, 530 - height // 2
+        d.rounded_rectangle((x - 12, y - 12, x + width + 12, y + height + 12), 12, fill="white")
         frame.paste(
-            image.resize(size, Image.Resampling.BILINEAR, box=(2 * x1, 2 * y1, 2 * x2, 2 * y2)), (x, y)
+            image.resize((width, height), Image.Resampling.LANCZOS, box=tuple(2 * v for v in rect)), (x, y)
         )
+        for a, b, c, e in marks:
+            d.rounded_rectangle(
+                (
+                    x + (a - left) * scale,
+                    y + (b - top) * scale,
+                    x + (c - left) * scale,
+                    y + (e - top) * scale,
+                ),
+                radius=12,
+                outline=ORANGE,
+                width=6,
+            )
         if press:
             px, py = self.clicks[press]
-            pointer(d, 960 + (px - cx) * scale, 496 + (py - cy) * scale, age)
+            if not (left < px < right and top < py < bottom):
+                raise ValueError(f"{press} falls outside its shot")
+            pointer(d, x + (px - left) * scale, y + (py - top) * scale, age)
         return frame
 
     def portal(self, view, t):
-        frame = self.image("frame-" + view)
-        if view == "unsigned":
-            return frame
-        # The portal is already cropped and joined before the zoom. Only use those safe pixels.
-        p = ease(t / 2.25)
-        box = mix((56, 116, 1864, 876), (452, 586, 1468, 719), p)
-        out = frame.copy()
-        height = round(1808 * (box[3] - box[1]) / (box[2] - box[0]))
-        ImageDraw.Draw(out).rectangle((57, 137, 1862, 855), fill="white")
-        out.paste(frame.resize((1808, height), Image.Resampling.BILINEAR, box=box), (56, 496 - height // 2))
-        return out
+        # The browser composite already removes the private breadcrumb. Stop in
+        # the whitespace after the first complete result, before the next one.
+        frame, _ = self.stage(view)
+        source = self.image("frame-" + view)
+        if view == "portal":
+            # Keep the existing tear line between the decision and the single row.
+            crop = source.crop((422, 138, 1498, 558))
+            crop.paste(source.crop((422, 418, 1498, 432)), (0, 280))
+            crop.paste(source.crop((422, 586, 1498, 712)), (0, 294))
+            ImageDraw.Draw(crop).line((42, 416, 1037, 416), fill="#e46223", width=4)
+            crop = crop.resize((1816, 709), Image.Resampling.LANCZOS)
+        else:
+            crop = source.crop((104, 136, 1816, 856))
+        frame.paste(crop, (960 - crop.width // 2, 530 - crop.height // 2))
+        return frame
 
     def picture(self, view, elapsed):
         if view == "attack":
             return opening(elapsed, self.rows)
         if view == "timeline":
-            if elapsed < 5:
+            if elapsed < 7:
                 return opening(elapsed + 11, self.rows)
-            return self.page(view, "attack", camera(PATHS["attack"], elapsed - 5))
+            return self.page(view, "attack", (369, 265, 1371, 733), marks=[(870, 270, 1353, 357)])
         if view == "start":
             if elapsed < 5:
-                return self.page(view, "start", camera(PATHS["start"], elapsed))
+                return self.page(view, "start", (369, 56, 1371, 460), marks=[(375, 140, 1365, 176)])
             if elapsed < 18:
                 return handover(elapsed - 5)
-            return self.page(view, "start", START, "catch", elapsed - 19.25)
-        if view in ("catch", "match"):
-            t = elapsed + (6 if view == "match" else 0)
-            return self.page(view, "catch", camera(PATHS["catch"], t), "fake", t - 9.25)
-        if view in ("fake", "rejected"):
-            t = elapsed + (5 if view == "rejected" else 0)
-            return self.page(view, "fake", camera(PATHS["fake"], t), "live", t - 8.25)
+            return self.page(
+                view, "start", START, "catch", elapsed - 21 + PRESS, marks=[(375, 598, 1365, 651)]
+            )
+        if view == "catch":
+            return self.page(view, "catch", CATCH, marks=[(1040, 286, 1364, 370)])
+        if view == "match":
+            return self.page(view, "catch", (994, 556, 1350, 672), marks=[(997, 560, 1347, 668)])
+        if view == "fake":
+            if elapsed < PRESS:
+                return self.page("catch", "catch", CATCH, "fake", elapsed)
+            return self.page(view, "fake", (372, 453, 764, 679), marks=[(390, 500, 491, 542)])
+        if view == "rejected":
+            return self.page(view, "fake", (778, 454, 1370, 784), marks=[(783, 628, 1365, 672)])
+        if view == "live":
+            if elapsed < PRESS:
+                return self.page("fake", "fake", (369, 55, 1371, 453), "live", elapsed)
+            mark = (374, 140, 1285, 176) if elapsed < 5 else (374, 284, 1365, 345)
+            return self.page(view, "live", LIVE, marks=[mark])
         if view in ("portal", "unsigned"):
             return self.portal(view, elapsed)
-        if view in ("forged", "miss"):
+        if view in ("forged", "miss") and elapsed < PRESS:
             name = "live" if view == "forged" else "forged"
-            if elapsed < 1.75:
-                return self.page(name, name, LIVE, view, elapsed)
-            elapsed -= 1.75
+            return self.page(name, name, LIVE, view, elapsed)
+        if view == "forged":
+            return self.page(view, "forged", LIVE, marks=[(375, 352, 1131, 430)])
+        if view == "miss":
+            return self.page(view, "miss", (369, 347, 1371, 793), marks=[(375, 352, 1131, 454)])
+        if view == "late":
+            return self.page(view, "miss", (369, 569, 771, 760), marks=[(375, 674, 764, 734)])
+        if view == "banks":
+            marks = [(376, 344, 684, 477), (1056, 344, 1364, 477)] if elapsed < 5 else [(692, 344, 1048, 477)]
+            return self.page(view, "banks", BANKS, "mistake", elapsed - 10 + PRESS, marks=marks)
+        if view == "mistake":
+            return self.page(
+                view,
+                "mistake",
+                (369, 211, 1371, 588),
+                "list",
+                elapsed - 6 + PRESS,
+                marks=[(467, 483, 662, 574)],
+            )
+        if view == "list":
+            return self.page(view, "list", LIST, marks=[(375, 260, 1365, 337)])
+        if view == "rows":
+            strip = (375, 586, 1365, 670) if elapsed < 5 else (375, 505, 1365, 587)
+            return self.page(view, "list", LIST, marks=[strip])
+        if view == "choice":
+            return self.page(
+                view, "list", LIST, "decision", elapsed - 5 + PRESS, marks=[(375, 475, 1365, 506)]
+            )
+        if view == "decision":
+            marks = [(1123, 385, 1364, 563)] if elapsed < 6 else []
+            return self.page(view, "decision", DECISION, marks=marks)
+        if view == "end":
+            if elapsed < PRESS:
+                return self.page("decision", "decision", DECISION, "end", elapsed)
+            if elapsed < 6:
+                return self.page(view, "end", END, marks=[(870, 369, 1240, 458)])
+            return self.page(view, "catch", (369, 546, 1371, 889), marks=[(375, 799, 977, 875)])
+        if view == "ask":
+            return self.page(view, "ask", (369, 135, 1371, 460), marks=[(375, 333, 1285, 388)])
+        if view == "answer":
+            return self.page(view, "ask", (369, 339, 1371, 743), marks=[(375, 465, 762, 598)])
+        if view == "warning":
+            if elapsed < 7:
+                return self.page(view, "ask", (778, 665, 1370, 850), marks=[(782, 738, 1365, 846)])
+            return self.page(view, "ask", (370, 594, 763, 743), marks=[(375, 600, 760, 736)])
         if view in ("study", "returning", "new"):
             return results(elapsed + {"study": 0, "returning": 6, "new": 13}[view], self.counts)
         if view == "try":
-            return self.image("frame-try")
-        name, offset, press, when = {
-            "live": ("live", 0, None, 0),
-            "forged": ("forged", 0, None, 0),
-            "miss": ("miss", 0, None, 0),
-            "late": ("miss", 5, None, 0),
-            "banks": ("banks", 0, "mistake", 8.25),
-            "mistake": ("mistake", 0, "list", 4.25),
-            "list": ("list", 0, None, 0),
-            "rows": ("list", 6, None, 0),
-            "choice": ("list", 16, "decision", 3.25),
-            "decision": ("decision", 0, "end", 9.25),
-            "end": ("end", 0, None, 0),
-            "ask": ("ask", 0, None, 0),
-            "answer": ("ask", 5, None, 0),
-            "warning": ("ask", 10, None, 0),
-        }[view]
-        return self.page(view, name, camera(PATHS[name], elapsed + offset), press, elapsed - when)
+            frame, _ = self.stage(view)
+            frame.paste(self.image("frame-try").crop((60, 132, 1860, 861)), (60, 166))
+            return frame
+        raise ValueError(view)
