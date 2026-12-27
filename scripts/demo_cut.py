@@ -64,6 +64,7 @@ VIEWS = {
     "choice": ("list", 375, 260, 1365, 505),
     "decision": ("decision", 375, 260, 1365, 564),
     "end": ("end", 375, 260, 1365, 657),
+    "comparison": ("catch", 369, 546, 1371, 889),
     "ask": ("ask", 375, 261, 1365, 452),
     "answer": ("ask", 781, 465, 1365, 737),
     "warning": ("ask", 781, 670, 1365, 846),
@@ -167,6 +168,11 @@ def chapter(view):
     if view == "try":
         return "07   /   Try it", "ContextCon   /   Challenge 3"
     name = VIEWS[view][0]
+    if view == "comparison":
+        return (
+            "04   /   A plain shared list",
+            "FakeMeko   ·   Fixed rules   ·   Chosen example   ·   World 105",
+        )
     if view in ("portal", "unsigned"):
         return (
             "03   /   Live Meko's own portal, cropped",

@@ -20,7 +20,8 @@ the pressed frame comes from Chromium. Browser wait time is cut out.
 
 The opening draws the times and scores from the W2-05 replay. The lower track stops at the
 block. The diagram at 0:27 illustrates the handover before we press Start detector B.
-The two banks have their own capture and cue block from 1:42 to 2:41. The study bars show
+The two banks have their own capture and cue block from 1:42 to 2:36. The five-second
+comparison returns to the World 105 page. The study bars show
 the share caught in time within each group. Each full track represents 100% of that group.
 
 ## A returning crew
@@ -98,7 +99,7 @@ The two cropped portal pictures appear inside the recorded tab.
 
 6 | end | And a good lesson from Bank A stops an attack at Bank B two minutes early.
 
-5 | end | A plain shared list catches as many attacks in our comparison.
+5 | comparison | A plain shared list catches as many attacks in our comparison.
 
 
 ## Ask why

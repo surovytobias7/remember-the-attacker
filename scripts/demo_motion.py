@@ -351,8 +351,8 @@ class Film:
         if view == "end":
             if elapsed < PRESS:
                 return self.page("decision", "decision", DECISION, "end", elapsed)
-            if elapsed < 6:
-                return self.page(view, "end", END, marks=[(870, 369, 1240, 458)])
+            return self.page(view, "end", END, marks=[(870, 369, 1240, 458)])
+        if view == "comparison":
             return self.page(view, "catch", (369, 546, 1371, 889), marks=[(375, 799, 977, 875)])
         if view == "ask":
             return self.page(view, "ask", (369, 135, 1371, 460), marks=[(375, 333, 1285, 388)])
