@@ -36,6 +36,10 @@ def test_motion_clock_and_bars():
     assert cut.FPS == 30
     video = list(cut.samples(track, "video"))
     assert len(video) == 6300
+    mids = list(cut.samples(track, "middle"))
+    assert len(mids) == 38
+    for sample in mids:
+        assert video[int(sample[-1] * 30)] == sample
     assert [t for _, _, _, t in cut.samples(track, "minute")] == list(range(0, 60, 2))
     for sample in cut.samples(track, "minute"):
         assert video[sample[-1] * 30] == sample

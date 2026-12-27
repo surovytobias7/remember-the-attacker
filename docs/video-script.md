@@ -11,8 +11,10 @@ uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_
 
 Use `--fonts DIR` for Noto Color Emoji and Noto Sans Symbols 2 on Linux and `--out DIR` to
 change the destination from `data/generated/demo-video`. Review the contact sheet after any UI change.
-The recorder makes a 30 fps film and two contact sheets. `first-minute.jpg` samples every two
-seconds. The other sheet shows the start, middle and end of each cue. The camera follows the
+The preview makes two sheets. `first-minute.jpg` samples every two seconds and `contact-sheet.jpg`
+shows the start, middle and end of each cue. The full run also makes `caption-frames.jpg` from
+the middle of each cue in the encoded 30 fps film. Orange outlines mark the evidence while
+the page stays still. The camera follows the
 real clicks on a 1440 × 900 local page. The pointer travels to the measured click position and
 the pressed frame comes from Chromium. Browser wait time is cut out.
 

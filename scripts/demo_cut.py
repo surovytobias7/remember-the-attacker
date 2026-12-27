@@ -8,6 +8,7 @@ import html
 import io
 import json
 import re
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -226,6 +227,8 @@ def samples(track, mode):
         previous = view
         if mode == "preview":
             times = (0, seconds / 2, seconds - 3 / FPS)
+        elif mode == "middle":
+            times = (seconds / 2,)
         elif mode == "minute":
             times = range(start % 2, min(seconds, 60 - start), 2)
         else:
@@ -267,7 +270,7 @@ def gif(work, path):
     frames[0].save(path, save_all=True, append_images=frames[1:], loop=0, duration=durations)
 
 
-# Static highlights belong only to the short GIF.
+# The GIF uses a different crop from the film.
 GIF_FOCUS = {
     "start": (380, 290, 696, 366),
     "catch": (1044, 290, 1360, 366),
@@ -306,6 +309,37 @@ def encode(film, new, track):
         raise SystemExit("ffmpeg failed")
 
 
+def caption_sheet(folder, track):
+    """Check the actual encoded frame at the midpoint of each cue."""
+    from PIL import Image
+
+    pictures = []
+    for _, view, _, t in samples(track, "middle"):
+        png = subprocess.run(  # noqa: S603 - bundled ffmpeg, fixed local output
+            [
+                r._ffmpeg(),
+                "-loglevel",
+                "error",
+                "-ss",
+                str(t),
+                "-i",
+                str(folder / "demo-captioned.mp4"),
+                "-frames:v",
+                "1",
+                "-f",
+                "image2pipe",
+                "-c:v",
+                "png",
+                "-",
+            ],
+            check=True,
+            capture_output=True,
+        ).stdout
+        with Image.open(io.BytesIO(png)) as frame:
+            pictures.append((view, t, frame.resize((640, 360), Image.Resampling.LANCZOS)))
+    r.contact_sheet(pictures, folder / "caption-frames.jpg")
+
+
 def main():
     from playwright.sync_api import sync_playwright
 
@@ -333,6 +367,7 @@ def main():
         r.contact_sheet(previews(film, track, "minute"), new / "first-minute.jpg")
         if not args.preview:
             encode(film, new, track)
+            caption_sheet(new, track)
             (new / "demo.srt").write_text("".join(subtitles(track)), encoding="utf-8")
         if args.gif:
             gif(work, work / "demo.gif")

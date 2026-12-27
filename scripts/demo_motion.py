@@ -307,7 +307,7 @@ class Film:
                 return self.page("catch", "catch", CATCH, "fake", elapsed)
             return self.page(view, "fake", (372, 453, 764, 679), marks=[(390, 500, 491, 542)])
         if view == "rejected":
-            return self.page(view, "fake", (778, 454, 1370, 784), marks=[(783, 628, 1365, 672)])
+            return self.page(view, "fake", (778, 454, 1370, 784), marks=[(783, 621, 1365, 672)])
         if view == "live":
             if elapsed < PRESS:
                 return self.page("fake", "fake", (369, 55, 1371, 453), "live", elapsed)
