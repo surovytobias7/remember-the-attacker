@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remember the Attacker: demo video</title>
+<meta name="description" content="Fraud detectors that share a signed memory on Meko. The demo video, 3 minutes 30 seconds.">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0c1c2c; color: #e8eef5; font: 17px/1.55 system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); line-height: 1.15; }
+h2 { margin: 40px 0 0; font-size: 24px; }
+h3 { margin: 24px 0 8px; font-size: 17px; color: #f7ab6b; }
+p { margin: 10px 0 0; max-width: 70ch; color: #b9c7d6; }
+video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 24px 0 0; border-radius: 10px; background: #071320; }
+a { color: #8cc4ff; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.links a { padding: 10px 18px; border: 1px solid #3d5a76; border-radius: 8px; color: #e8eef5; font-weight: 600; text-decoration: none; }
+.links a:first-child { background: #f7ab6b; border-color: #f7ab6b; color: #0c1c2c; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { display: flex; gap: 14px; align-items: baseline; padding: 3px 0; }
+button { flex: none; min-width: 52px; padding: 2px 8px; border: 1px solid #3d5a76; border-radius: 6px; background: transparent; color: #8cc4ff; font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
+button:hover, .links a:hover { border-color: #8cc4ff; }
+:focus-visible { outline: 3px solid #8cc4ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Remember the Attacker</h1>
+<p>Fraud detectors that share a signed memory on Meko. The demo video: 3 minutes 30 seconds, with captions and no sound.</p>
+<video id="film" controls playsinline preload="metadata" width="1920" height="1080" poster="poster.jpg">
+<source src="remember-the-attacker.mp4" type="video/mp4">
+Your browser cannot play the video here. <a href="remember-the-attacker.mp4">Open the file</a>.
+</video>
+<p>The bank and its customers are simulated. The film uses FakeMeko, our local stand-in, except in the part named “Recorded on live Meko”.</p>
+<div class="links">
+<a href="../demo/">Click through the demo</a>
+<a href="https://github.com/surovytobias7/remember-the-attacker">Code and README</a>
+</div>
+<h2>What the captions say</h2>
+<p>Press a time to jump to it.</p>
+<h3>A returning crew</h3>
+<ol>
+<li><button type="button" data-t="0">0:00</button><span>You're a bank's fraud analyst. Eleven days ago you confirmed an account takeover.</span></li>
+<li><button type="button" data-t="6">0:06</button><span>The crew is back. New customer, new device, new payee. Would you spot them?</span></li>
+<li><button type="button" data-t="11">0:11</button><span>Without memory, the detector asks for more proof but never stops them.</span></li>
+<li><button type="button" data-t="16">0:16</button><span>With memory, it blocks the same attack 13 minutes before the cash-out.</span></li>
+<li><button type="button" data-t="22">0:22</button><span>This is a simulation on FakeMeko, our local stand-in for Meko.</span></li>
+<li><button type="button" data-t="27">0:27</button><span>After you confirm an attack, detector A saves its steps as a signed pattern.</span></li>
+<li><button type="button" data-t="33">0:33</button><span>Meko keeps the lesson, the decisions it led to and its withdrawal together,</span></li>
+<li><button type="button" data-t="39">0:39</button><span>so a bank can list whom a mistake touched.</span></li>
+<li><button type="button" data-t="43">0:43</button><span>A is offline. Detector B starts empty. Its only source for that lesson is Meko.</span></li>
+<li><button type="button" data-t="49">0:49</button><span>B checks the signature. Four steps match, in order. That's enough to block.</span></li>
+<li><button type="button" data-t="54">0:54</button><span>Now we plant a pattern that frames a genuine customer.</span></li>
+<li><button type="button" data-t="59">0:59</button><span>The search finds it. There's no signature, so B rejects it.</span></li>
+</ol>
+<h3>Recorded on live Meko</h3>
+<ol>
+<li><button type="button" data-t="64">1:04</button><span>We recorded this on live Meko on 24 December 2026.</span></li>
+<li><button type="button" data-t="69">1:09</button><span>Fixed rules, one development world. The detectors ran in turn in one process.</span></li>
+<li><button type="button" data-t="75">1:15</button><span>Here's Meko's own portal. Detector two blocked using another detector's signed pattern.</span></li>
+<li><button type="button" data-t="80">1:20</button><span>We planted this forgery too. Meko returned it first to a third detector.</span></li>
+<li><button type="button" data-t="86">1:26</button><span>The detector rejected it. Meko ranks the hits. Our code decides what counts.</span></li>
+<li><button type="button" data-t="91">1:31</button><span>And here's a miss. Detector two fell one point short.</span></li>
+<li><button type="button" data-t="96">1:36</button><span>The customer was locked out. The block came five minutes after the harm.</span></li>
+</ol>
+<h3>Two banks</h3>
+<ol>
+<li><button type="button" data-t="102">1:42</button><span>Back on FakeMeko, each bank keeps its own memory.</span></li>
+<li><button type="button" data-t="107">1:47</button><span>They share only signed patterns and withdrawals. What if a bank is wrong?</span></li>
+<li><button type="button" data-t="112">1:52</button><span>Bank B's analyst marked a genuine customer as an attacker. Both banks used that lesson.</span></li>
+<li><button type="button" data-t="118">1:58</button><span>Bank B withdraws it. Both detectors reject it now. Earlier decisions still stand.</span></li>
+<li><button type="button" data-t="124">2:04</button><span>The mistake touched five customers. Two attacks were confirmed by analysts.</span></li>
+<li><button type="button" data-t="129">2:09</button><span>Two other customers would still be blocked for other reasons.</span></li>
+<li><button type="button" data-t="134">2:14</button><span>One case remains. The list advises a hold. A person decides.</span></li>
+<li><button type="button" data-t="139">2:19</button><span>Here the analyst chooses release for C0020. The bank signs that decision.</span></li>
+<li><button type="button" data-t="145">2:25</button><span>You can trace every step. No bank system carries out the release here.</span></li>
+<li><button type="button" data-t="150">2:30</button><span>And a good lesson from Bank A stops an attack at Bank B two minutes early.</span></li>
+<li><button type="button" data-t="156">2:36</button><span>A plain shared list catches as many attacks in our comparison.</span></li>
+</ol>
+<h3>Ask why</h3>
+<ol>
+<li><button type="button" data-t="161">2:41</button><span>We can also ask questions afterwards. Why was this customer blocked?</span></li>
+<li><button type="button" data-t="166">2:46</button><span>Who taught us that? A Claude agent chose what to look up.</span></li>
+<li><button type="button" data-t="171">2:51</button><span>It names Bank A and volunteers a warning. Bank B withdrew a pattern behind that lesson.</span></li>
+<li><button type="button" data-t="178">2:58</button><span>Code checks that cited IDs came from lookups. The answer can still be wrong.</span></li>
+</ol>
+<h3>Study and invitation</h3>
+<ol>
+<li><button type="button" data-t="183">3:03</button><span>Our study used one detector on FakeMeko across twenty simulated months, with sharing off.</span></li>
+<li><button type="button" data-t="189">3:09</button><span>For returning crews, memory caught 108 of 120 attacks in time, against 75 without.</span></li>
+<li><button type="button" data-t="196">3:16</button><span>For new attacks it did worse. Two of 100 with memory, ten without.</span></li>
+<li><button type="button" data-t="203">3:23</button><span>Try the recorded demo, or run it from the repository. Which decision would you make?</span></li>
+</ol>
+</main>
+<script>
+const film = document.getElementById("film");
+for (const b of document.querySelectorAll("button[data-t]")) {
+  b.addEventListener("click", () => {
+    film.currentTime = Number(b.dataset.t);
+    film.scrollIntoView({ block: "center" });
+    film.play().catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

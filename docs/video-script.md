@@ -10,7 +10,10 @@ uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_
 ```
 
 Use `--fonts DIR` for Noto Color Emoji and Noto Sans Symbols 2 on Linux and `--out DIR` to
-change the destination from `data/generated/demo-video`. Review the contact sheet after any UI change.
+change the destination from `data/generated/demo-video`. The page
+[docs/video/](https://surovytobias7.github.io/remember-the-attacker/video/) plays the captioned film from
+`docs/video/remember-the-attacker.mp4`: after a new cut, replace that file and `poster.jpg`, and the lines on the page
+(`tests/test_video_page.py` compares them with this script). Review the contact sheet after any UI change.
 The preview makes two sheets. `first-minute.jpg` samples every two seconds and `contact-sheet.jpg`
 shows the start, middle and end of each cue. The full run also makes `caption-frames.jpg` from
 the middle of each cue in the encoded 30 fps film. Orange outlines mark the evidence while

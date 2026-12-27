@@ -1,6 +1,7 @@
 # Remember the Attacker
 
-<!-- VIDEO LINK GOES HERE -->
+**[Watch the demo video](https://surovytobias7.github.io/remember-the-attacker/video/)**: 3 minutes 30 seconds, with captions and no
+sound.
 
 **[Click through the demo in your browser](https://surovytobias7.github.io/remember-the-attacker/demo/)**: recorded steps, nothing to install.
 

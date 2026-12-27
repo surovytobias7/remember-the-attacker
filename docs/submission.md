@@ -239,7 +239,7 @@ accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 
-![The same attack: never flagged without memory, blocked with it](images/demo.gif)
+![Detector B starts with nothing learned, matches a signed pattern from Meko, blocks the attack that is never flagged without it, and rejects a forged pattern](images/demo.gif)
 
 _Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result._
 
@@ -423,8 +423,9 @@ The first `uv` command downloads the packages and, if it is missing, Python 3.13
 
 The walkthrough command writes three decision traces to `data/generated/walkthroughs/`; the first is the
 decision above. The [demo](ui.md) shows waves 1 and 2 of one development world; the recorded
-steps of two of its tabs also open [in the browser](https://surovytobias7.github.io/remember-the-attacker/demo/).
-The demo video follows
+steps of two of its tabs also open [in the browser](https://surovytobias7.github.io/remember-the-attacker/demo/):
+world 105 under "Why Meko?" and world 101 under "Two banks".
+The [demo video](https://surovytobias7.github.io/remember-the-attacker/video/) follows
 [`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
 Meko, AMP or model.
 
